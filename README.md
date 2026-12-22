@@ -8,9 +8,9 @@ The checker is generic: you supply accounts, resource templates and owners.
 Two bundled FastAPI demos (invoices and orders) show how it works, but the
 core library accepts any `base_url`, `path_template` and account names.
 
-## Invoice lab
+## Invoice demo
 
-The checker supports two ways to run the FastAPI invoice lab. It sends
+The bundled invoice demo shows the flaw using two fake users. It sends
 GET requests only and accepts exactly the following addresses.
 
 | Config | `base_url` | `start_lab` | What runs |
@@ -24,7 +24,7 @@ Omitting `start_lab` means `false`. **Upgrading an existing config?** Add
 lab. The CLI rejects conflicting settings and other URLs. It never starts a
 fallback app if the separate lab is unavailable.
 
-## Run both invoice modes in memory
+## Run both invoice demo modes in memory
 
 From Bash with Python 3.12 installed, clone the repo and install the project.
 
@@ -50,22 +50,22 @@ LAB_MODE=vulnerable idor-check run config.yaml
 
 Each command starts its own lab, prints a table and replaces `report.json`
 in the current directory. The report includes a finding count and one result
-per case. It omits headers, tokens and invoice contents. A completed check
+per case. It omits headers, tokens and resource contents. A completed check
 exits with code 0 even when it finds a problem. Review each verdict, since
 zero findings can include inconclusive cases.
 
-| Invoice | Owner | Other user | Secure (default) | Vulnerable |
+| Case | Owner | Other user | Secure (default) | Vulnerable |
 | --- | --- | --- | --- | --- |
 | 1, private | alice | bob | pass | potential_idor |
 | 2, private | bob | alice | pass | potential_idor |
 | 3, public | alice | bob | pass | pass |
 
-The public invoice is readable by both signed-in users. It checks that the
-tool can distinguish intentional sharing from an exposed private invoice.
+The public resource is readable by both signed-in users. It checks that the
+tool can distinguish intentional sharing from an exposed private record.
 
 ## Decision table
 
-The checker requests the invoice as its owner first. If the baseline fails
+The checker requests the resource as its owner first. If the baseline fails
 or the returned owner differs from the configured owner, it skips the second
 request. Success means an HTTP 2xx response.
 
@@ -133,22 +133,25 @@ Restart the UI with `LAB_MODE=secure` to switch modes.
 
 | Feature | Supported scope |
 | --- | --- |
-| GET paths | Any `path_template` containing `{id}` |
+| HTTP methods | GET only |
+| ID location | In the URL path, via a `{id}` placeholder |
+| IDs | User-supplied known values; no enumeration or discovery |
 | Accounts | Two or more, with inline `token` or `token_env` |
 | Resources | Known IDs listed with their owner and intended visibility |
 | Bundled demos | `/invoices/{id}` (Alice/Bob) and `/orders/{id}` (Maya/Noah/Zoe) |
 | Network destinations | Any host in `allowed_hosts`; bundled labs verify proof challenge |
 | In-memory runs | Both demos, with no network target |
-| Web results | Up to 24 cases per run, grouped by case |
+| Web results | Up to 24 cases per run, one comparison per other account |
 
 Arbitrary hosts, custom path templates and external accounts are supported
 through YAML or the web UI. The tool never sends POST, PUT or DELETE to a
 target, never guesses IDs, and never enumerates endpoints. The browser sends
 its form to the local UI server by POST.
 
-Only test systems you own or have permission to test. Use disposable credentials
-for both accounts. Marking a private resource public can hide a leak. JSON
-equality may miss partial disclosure. A pass applies only to the comparison shown.
+Only test systems you own or have explicit permission to test. Use disposable
+credentials for every account. Marking a private resource public can hide a leak.
+JSON equality may miss partial disclosure. A pass applies only to the comparison
+shown.
 
 ## Development
 
@@ -161,12 +164,13 @@ unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
 
 Released under the [MIT License](LICENSE).
 
-## Checking your own API
+## Testing your own API
 
 Copy `config.generic.yaml` and edit it for your target. Set `base_url` and
 `allowed_hosts`, add at least two accounts with `token` or `token_env`, and
-add one or more cases. Each case needs a `{id}` placeholder, a known
-`resource_id`, the owning account name and the intended `is_public` flag.
+add one or more cases. Each case needs a `{id}` placeholder in the URL path,
+a known user-supplied `resource_id`, the owning account name and the intended
+`is_public` flag.
 
 ```yaml
 start_lab: false
@@ -184,14 +188,14 @@ cases:
     is_public: false
 ```
 
-The checker never guesses IDs or discovers endpoints: every resource must be
-listed with its owner. For the bundled invoice lab, keep the existing cases
-and use `config.uvicorn.yaml` or `config.example.yaml`.
+Only use this tool on systems you own or have explicit permission to test.
+The checker sends GET requests only, does not discover endpoints, and does not
+enumerate or guess IDs. Every resource must be listed with its owner.
 
-## Restricting the local invoice host
+## Restricting an allowed host
 
 Network mode supports any host listed in `allowed_hosts`. For a second copy
-of the invoice lab, start Uvicorn with `--host 127.0.0.1 --port 9000` and
+of the bundled demo lab, start Uvicorn with `--host 127.0.0.1 --port 9000` and
 change the network settings in a copy of `config.uvicorn.yaml`.
 
 ```yaml
@@ -217,15 +221,18 @@ idor-check ui
 
 Open [idor-check](http://127.0.0.1:8765). The default target is the verified
 lab on port 8000. Use `idor-check ui config.uvicorn.yaml` to apply a YAML
-host restriction. Select **Invoices · in memory** for a run using the
-UI process's own `LAB_MODE`. The host list only applies to network requests.
+host restriction. Choose **Orders demo** for the in-memory simulation.
+The host list only applies to network requests.
 
-1. Use the two seeded accounts, alice and bob. Blank token fields use the
-   environment. Entered values must match it and clear on submission.
-2. The path is fixed at `/invoices/{id}`. Choose an ID from 1 to 3, the intended
-   owner and whether sharing is public. You can compare up to 24 cases.
-3. Confirm permission and choose **Run IDOR check**. Expand a result to see
-   status codes and the first 1,024 characters of each redacted lab body.
+1. Enter the target `base URL`. Presets include the local demo lab ports and the
+   in-memory demo host. Any `http://` host in `allowed_hosts` works.
+2. Add two or more accounts. Blank token fields fall back to a `token_env`
+   variable; entered values clear on submission.
+3. Add cases with any path template containing `{id}`. Choose a known
+   `resource_id`, the intended owner and whether the resource is public.
+   The UI compares the owner with every other account.
+4. Confirm permission and choose **Run IDOR check**. Expand a result to see
+   status codes and the first 1,024 characters of each redacted response body.
    Browser runs do not write a report file.
 
 Stop the UI with Ctrl+C and run `kill "$lab_pid"` to stop the lab. Restart

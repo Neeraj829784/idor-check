@@ -1,4 +1,4 @@
-"""Check the CLI against a separate Uvicorn process serving only the fake invoice lab."""
+"""Check the CLI against a separate Uvicorn process serving the bundled demo lab."""
 
 import json
 import os
