@@ -1,0 +1,47 @@
+"""Connect the idor-check run command to the lab, checker and report."""
+
+import asyncio
+from pathlib import Path
+
+import typer
+
+from idor_check.checker import check_case
+from idor_check.config import Config, load_config
+from idor_check.report import result_row, write_report
+from lab.app import lab_mode
+
+# Avoid rich tracebacks that might expose local variables containing credentials.
+app = typer.Typer(pretty_exceptions_enable=False)
+
+
+@app.callback()
+def main() -> None:
+    """Check access in the bundled lab. No arguments, return value or expected errors."""
+
+
+async def run_cases(config: Config) -> list[dict[str, str]]:
+    """Return rows for the given config. Invalid lab settings raise ValueError."""
+    rows = []
+    for case in config.cases:
+        verdict = await check_case(config.base_url, case)
+        rows.append(result_row(case, verdict))
+    return rows
+
+
+@app.command()
+def run(config: Path) -> None:
+    """Read a YAML path and write results. Return nothing or raise typer.Exit on failure."""
+    try:
+        settings = load_config(config)
+        mode = lab_mode()
+        rows = asyncio.run(run_cases(settings))
+        typer.echo(f"Invoice lab ({mode})")
+        write_report(rows)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    except OSError:
+        typer.echo(
+            "Cannot write report.json. Check directory permissions and disk space.", err=True
+        )
+        raise typer.Exit(1) from None

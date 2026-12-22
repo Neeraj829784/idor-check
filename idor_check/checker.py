@@ -4,6 +4,13 @@ from idor_check.client import get_invoice
 from idor_check.config import InvoiceCase
 
 
+def other_user(owner: str) -> str:
+    """Return the other seeded user for a validated owner name. No expected errors."""
+    if owner == "alice":
+        return "bob"
+    return "alice"
+
+
 async def check_case(base_url: str, case: InvoiceCase) -> str:
     """Return a verdict for a lab URL and case. Invalid credentials or URL raise ValueError."""
     # Without a valid owner baseline, a missing invoice could look like proper protection.
@@ -14,10 +21,7 @@ async def check_case(base_url: str, case: InvoiceCase) -> str:
     if invoice["owner"] != case.owner:
         return "inconclusive"
 
-    other_user = "bob"
-    if case.owner == "bob":
-        other_user = "alice"
-    other_response = await get_invoice(base_url, case.invoice_id, other_user)
+    other_response = await get_invoice(base_url, case.invoice_id, other_user(case.owner))
     if other_response.status_code in (401, 403, 404):
         return "pass"
     if not other_response.is_success:
