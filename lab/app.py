@@ -32,6 +32,26 @@ def signed_in_user(authorization: str, tokens: dict[str, str]) -> str:
     raise HTTPException(401, "Unknown user. Use a valid lab bearer token.")
 
 
+@app.get("/invoices")
+def list_invoices(authorization: str = Header("")) -> list[dict[str, str | int | bool]]:
+    """Return the caller's own invoices plus public ones. Raise HTTPException on failure."""
+    try:
+        tokens = lab_tokens()
+    except ValueError as error:
+        raise HTTPException(500, str(error)) from error
+
+    # Authenticate first so anonymous callers cannot enumerate invoice IDs.
+    user = signed_in_user(authorization, tokens)
+    result: list[dict[str, str | int | bool]] = []
+    for invoice_id, invoice in invoices.items():
+        if invoice["public"] or invoice["owner"] == user:
+            # Include the id so discovery can turn list responses into cases.
+            item = dict(invoice)
+            item["id"] = invoice_id
+            result.append(item)
+    return result
+
+
 @app.get("/invoices/{invoice_id}")
 def read_invoice(
     invoice_id: int, authorization: str = Header("")

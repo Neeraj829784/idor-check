@@ -158,7 +158,10 @@ async def get_resource(
         ) as client:
             token = _token_source(account_name, account_token, account_token_env)
             # URL-quoting stops a resource_id from introducing extra path segments.
-            path = path_template.format(id=quote(resource_id, safe=""))
+            if resource_id:
+                path = path_template.format(id=quote(resource_id, safe=""))
+            else:
+                path = path_template
             # Only GET is needed to demonstrate read access. Writes could alter the next test.
             headers = {"Authorization": "Bearer " + token}
             response = await client.get(path, headers=headers)

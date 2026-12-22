@@ -6,9 +6,11 @@ from pathlib import Path
 import typer
 import yaml
 
+import idor_check.config
 from idor_check.checker import check_case
 from idor_check.client import account_tokens
 from idor_check.config import Config, load_config
+from idor_check.discovery import discover_owned_ids
 from idor_check.openapi_import import load_cases_from_openapi
 from idor_check.report import result_row, write_report
 from lab.settings import lab_mode
@@ -139,3 +141,82 @@ def import_openapi(
         typer.echo(f"Cannot write output file {out}.", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"Imported {len(cases)} candidate path(s) to {out}")
+
+
+async def discover_cases(config: Config, tokens: dict[str, str]) -> list[dict[str, object]]:
+    """Return expanded cases, filling owner/resource_id from list endpoints.
+
+    Cases that already have owner and resource_id are copied unchanged. Cases
+    with a list_path are queried for every account; each returned ID becomes a
+    case owned by that account.
+    """
+    expanded: list[dict[str, object]] = []
+    for case in config.cases:
+        if not case.list_path:
+            expanded.append(_case_dict(case))
+            continue
+
+        for account in config.accounts:
+            name = account.name
+            token = tokens[name]
+            ids = await discover_owned_ids(
+                config.base_url,
+                case.list_path,
+                name,
+                token,
+                id_field=case.id_field,
+                allowed_hosts=config.allowed_hosts,
+                verify_lab=config.start_lab,
+            )
+            for resource_id in ids:
+                expanded.append(
+                    {
+                        "path_template": case.path_template,
+                        "resource_id": resource_id,
+                        "owner": name,
+                        "is_public": case.is_public,
+                    }
+                )
+
+    return expanded
+
+
+def _case_dict(case: idor_check.config.Case) -> dict[str, object]:
+    """Return a plain dictionary for a case, suitable for YAML output."""
+    return {
+        "path_template": case.path_template,
+        "resource_id": case.resource_id,
+        "owner": case.owner,
+        "is_public": case.is_public,
+    }
+
+
+@app.command("discover")
+def discover(
+    config: Path,
+    out: Path = typer.Option(..., "--out", help="YAML file to write expanded cases to."),
+) -> None:
+    """Read a config and write an expanded cases section from list endpoints.
+
+    Only cases with a list_path are expanded; hand-written cases are copied
+    through unchanged.
+    """
+    try:
+        settings = load_config(config)
+        tokens = account_tokens(settings.accounts)
+        cases = asyncio.run(discover_cases(settings, tokens))
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+
+    try:
+        out.write_text(
+            yaml.safe_dump({"cases": cases}, default_flow_style=False, sort_keys=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        typer.echo(f"Cannot write output file {out}.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(
+        f"Discovered {len(cases)} case(s) for {len(settings.accounts)} account(s) to {out}"
+    )
