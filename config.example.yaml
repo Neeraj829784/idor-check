@@ -1,0 +1,12 @@
+# The client sends requests directly to the bundled app in memory.
+base_url: http://lab.test
+cases:
+  - invoice_id: 1
+    owner: alice
+    public: false
+  - invoice_id: 2
+    owner: bob
+    public: false
+  - invoice_id: 3
+    owner: alice
+    public: true
