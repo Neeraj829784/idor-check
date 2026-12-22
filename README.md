@@ -1,199 +1,97 @@
 # idor-check
 
-A Python 3.12 access-control checker that compares what a resource owner can see
-with what every other configured account can see. It flags cases where a
-private object is readable by someone who should not have access. The tool works
-with any HTTP API, not just the bundled demo labs.
+**Two users can both sign in. Should they both be able to read the same private invoice?**
 
-## How it works
+`idor-check` is a Python CLI and local web app for testing object-level authorization. It compares a resource owner’s view with another account’s view and flags possible **insecure direct object references (IDOR)**. Two built-in FastAPI labs let you see exactly what changes when an ownership check is missing.
 
-idor-check reads a YAML config (or a web form), resolves account tokens, then
-for each configured case it:
+[Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
 
-1. Fetches the resource as the declared owner.
-2. Fetches the same resource as every other configured account.
-3. Returns `pass`, `potential_idor` or `inconclusive` based on the comparison.
+## Try the orders demo
 
-The decision table is:
+Maya, Noah and Zoe each own one private order. Each order has two other possible readers, giving you **six comparisons**. The demo runs in memory with simulated identities. You don’t need credentials or a running API.
 
-| Owner baseline | Other response | Result |
-| --- | --- | --- |
-| Failed or wrong owner | Skipped | `inconclusive` |
-| Succeeded | 401, 403 or 404 | `pass` |
-| Succeeded | Succeeded, public case | `pass` |
-| Succeeded | Succeeded, private case, identical JSON | `potential_idor` |
-| Succeeded | Succeeded, private case, different JSON | `inconclusive` |
-| Succeeded | Any other status | `inconclusive` |
-
-For a step-by-step explanation of the code path, see [docs/how-it-works.md](docs/how-it-works.md).
-
-## Background
-
-This tool targets weaknesses described by OWASP Top 10:2025 **A01 Broken Access
-Control**, specifically:
-
-- **CWE-639** – Authorization Bypass Through User-Controlled Key
-- **CWE-862** – Missing Authorization
-
-It deliberately does **not** cover CORS misconfiguration, JWT tampering, CSRF,
-SSRF, or force browsing outside the supplied IDs.
-
-## Quick start
-
-Install the project in a Python 3.12 virtual environment:
+From the repository root, use Python 3.12 and a Bash shell.
 
 ```bash
-git clone https://github.com/Neeraj829784/idor-check.git
-cd idor-check
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-cp config.example.yaml config.yaml
+
+LAB_MODE=secure idor-check orders-demo
+LAB_MODE=vulnerable idor-check orders-demo
 ```
 
-Generate disposable tokens for the demo lab, then run both modes:
-
-```bash
-set +x
-export LAB_ACCOUNT_1_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
-export LAB_ACCOUNT_2_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
-LAB_MODE=secure idor-check run config.yaml
-LAB_MODE=vulnerable idor-check run config.yaml
-```
-
-Expected output for the demo:
-
-| Case | Owner | Other user | Secure | Vulnerable |
-| --- | --- | --- | --- | --- |
-| 1, private | account_1 | account_2 | pass | potential_idor |
-| 2, private | account_2 | account_1 | pass | potential_idor |
-| 3, public | account_1 | account_2 | pass | pass |
-
-### Web UI
-
-Start the demo lab and the UI:
-
-```bash
-LAB_MODE=vulnerable python -m uvicorn lab.app:app --host 127.0.0.1 --port 8000 &
-lab_pid=$!
-idor-check ui
-```
-
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765), confirm permission, and click
-**Run IDOR check**. Change `LAB_MODE` to `secure` on the lab process to see the
-same checks pass.
-
-![Clean run](docs/screenshots/clean-run.png)
-![Run with findings](docs/screenshots/findings-run.png)
-
-See [docs/screenshots/README.md](docs/screenshots/README.md) for the exact shots
-to capture.
-
-## Testing your own API
-
-Copy `config.generic.yaml` and edit it for your target. Each case needs a `{id}`
-placeholder in the URL path, a known user-supplied `resource_id`, the owning
-account name and the intended `is_public` flag.
-
-```yaml
-start_lab: false
-base_url: http://127.0.0.1:8000
-allowed_hosts: ["127.0.0.1", "localhost"]
-accounts:
-  - name: account_1
-    token_env: ACCOUNT_1_API_TOKEN
-  - name: account_2
-    token_env: ACCOUNT_2_API_TOKEN
-cases:
-  - path_template: /api/documents/{id}
-    resource_id: "42"
-    owner: account_1
-    is_public: false
-```
-
-Run it:
-
-```bash
-export ACCOUNT_1_API_TOKEN=...
-export ACCOUNT_2_API_TOKEN=...
-idor-check run myapi.yaml
-```
-
-Or use the web UI and enter the base URL, accounts, and cases directly.
-
-## Verified against a real vulnerable API
-
-This tool has been tested against [OWASP VAmPI](https://github.com/erev0s/VAmPI),
-a real intentionally vulnerable API, not the bundled `lab/` demos. VAmPI's
-`GET /books/v1/{book_title}` endpoint is documented as owner-only, but
-`idor-check` flagged it as `potential_idor`: account `bob` could read account
-`alice`'s private book and its `secret` field.
+In secure mode, all six comparisons pass. In vulnerable mode, all six return `potential_idor`. Here’s how the first comparison changes.
 
 ```text
-/books/v1/alice_book  alice  bob  False  potential_idor
+Orders demo (secure)
+/orders/1  maya vs noah  pass
+
+Orders demo (vulnerable)
+/orders/1  maya vs noah  potential_idor
 ```
 
-This confirms that the core detection logic generalizes beyond the project's
-own teaching labs.
+**Prefer a visual walkthrough?** Run `LAB_MODE=vulnerable idor-check ui`, open [127.0.0.1:8765](http://127.0.0.1:8765/), select **Orders demo**, confirm permission and click **Run IDOR check**. Expand a comparison to inspect the synthetic responses side by side.
 
-### Known limitations found during this test
+## Compare invoice results
 
-- **OpenAPI import** currently only recognizes path parameters named exactly
-  `id` or ending in `_id` (for example `{id}`, `{invoice_id}`). It did not
-  recognize VAmPI's `{book_title}` or `{username}` parameters, so it imported
-  zero candidates from VAmPI's spec. APIs that use other parameter naming must
-  currently be written by hand.
-- **Discovery** currently expects a list endpoint to return a plain JSON array of
-  objects. It failed on VAmPI because VAmPI wraps its list response as
-  `{"Books": [...]}` rather than a bare array. Discovery against APIs with a
-  wrapped list response currently requires manual case writing instead.
-- The **core detection engine** (the owner-vs-other comparison and decision
-  table) worked correctly and found the real vulnerability once cases were
-  written by hand, so these are gaps in the convenience layers, not the
-  underlying detection logic.
+The [invoice lab](lab/app.py) adds a public invoice as a control. Both accounts should be able to read it in either mode. Only the two private invoices should change when the lab switches modes.
 
-See [`examples/README.md`](examples/README.md) for the full reproduction steps.
+| Invoice | Owner | Other reader | Secure mode | Vulnerable mode |
+| --- | --- | --- | --- | --- |
+| 1 · Private | `account_1` | `account_2` | `pass` | `potential_idor` |
+| 2 · Private | `account_2` | `account_1` | `pass` | `potential_idor` |
+| 3 · Public | `account_1` | `account_2` | `pass` | `pass` |
 
-## Safety design
+Use the same virtual environment and the bundled [example configuration](config.example.yaml). This block creates disposable credentials in a subshell. Each run replaces `report.json` in the current directory.
 
-- **GET only** – The checker never sends POST, PUT, PATCH, DELETE or any other
-  mutating method.
-- **allowed_hosts** – `idor_check/client.py::lab_client` rejects any host not
-  explicitly listed, before tokens are read or requests are sent.
-- **Redirect blocking** – HTTPX is configured with `follow_redirects=False` and
-  `trust_env=False`; `localhost` is pinned to `127.0.0.1` so a redirect cannot
-  escape the allow-list.
-- **Token redaction** – `idor_check/web.py::preview` strips every account token
-  from response bodies and the CLI never writes headers, tokens, or bodies to
-  `report.json`.
-- **No enumeration** – The tool uses only the IDs and endpoints you supply; it
-  never guesses IDs or discovers paths.
-- **textContent rendering** – The browser UI inserts all values with
-  `textContent`, never `innerHTML`.
+```bash
+(
+  set +x
+  export LAB_ACCOUNT_1_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+  export LAB_ACCOUNT_2_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+  LAB_MODE=secure idor-check run config.example.yaml
+  LAB_MODE=vulnerable idor-check run config.example.yaml
+)
+```
 
-## Limitations
+Expect **0 findings** followed by **2 findings**. Both runs can exit successfully. For automated checks, read `findings` and inspect the individual `cases` for inconclusive results. The [end-to-end test](tests/test_end_to_end.py) checks both modes.
 
-- Only GET requests are supported.
-- The ID must be in the URL path via a `{id}` placeholder.
-- Every target host must be listed in `allowed_hosts`.
-- You must supply known IDs; the tool does not enumerate or discover resources.
-- A `pass` applies only to the exact comparison shown.
-- Identical JSON is treated as exposure; partial disclosure may be missed.
+## Read the verdicts
 
-## Ethical use
+The [comparison logic](idor_check/checker.py) starts with the owner. A successful response must contain a JSON object whose `owner` matches the configured account. This establishes that the object exists and that the test is using the intended identity.
 
-Only run idor-check against systems you own or have explicit written permission
-to test. Use disposable credentials for every account. A clean result does not
-guarantee that no access-control bug exists; it only means the configured cases
-did not reveal one.
+| Observation | Verdict |
+| --- | --- |
+| The owner request fails with a non-2xx status or the owner field is missing or mismatched | `inconclusive` · Skip the other read |
+| The other account receives 401, 403 or 404 | `pass` · No exposure observed |
+| The other account can read an intentionally public object | `pass` · Sharing is expected |
+| The other account receives the same parsed JSON for a private object | `potential_idor` · Review the access policy |
+| The private responses differ, or the other account returns an unexpected status | `inconclusive` · Inspect the difference |
+
+A different response can still expose private fields. A `pass` covers only the comparison shown. In particular, the checker accepts a denial even for a public object, so it cannot confirm that public sharing works.
+
+## Coverage and limits
+
+- **Account selection.** The default CLI run uses the `account_1` and `account_2` pair. [Matrix mode](idor_check/matrix.py) (`run --matrix`) and the web UI compare each owner with every configured non-owner. Matrix reports add per-resource summaries.
+- **Request estimates.** Matrix mode checks an estimate against `max_requests` and spaces out comparisons. It can repeat the owner read for each comparison, so the estimate can undercount actual requests.
+- **Case preparation.** [OpenAPI import](idor_check/openapi_import.py) recognizes parameters named `id` or ending in `_id`. Runnable cases require a literal `{id}` placeholder. [List discovery](idor_check/discovery.py) expects a JSON array of objects and assumes the requesting account owns the returned items. Review ownership and visibility before trusting generated cases.
+- **Lab experience.** A previous [VAmPI exercise](examples/README.md) flagged a private book shared across accounts. It also exposed two limits in case preparation. The spec used `{book_title}`, and the list response wrapped its array inside a `Books` field. The exercise used a manually defined case.
+
+## Scope and privacy
+
+Use only systems you own or have explicit written permission to test. The [HTTP client](idor_check/client.py) uses GET requests, checks allowed hosts and disables redirects and environment proxies. The checker supports plain HTTP only. Keep testing in an isolated lab with disposable accounts.
+
+[CLI reports](idor_check/report.py) omit headers, tokens and response bodies. They still contain paths, resource IDs and account names. The web UI displays response previews, so review screenshots before sharing.
 
 ## Development
 
+With the development dependencies installed, run the tests and style checks from the repository root.
+
 ```bash
-pytest -q
+python -m pytest -q
 ruff check .
 ruff format --check .
-unset LAB_ACCOUNT_1_TOKEN LAB_ACCOUNT_2_TOKEN
 ```
 
-Released under the [MIT License](LICENSE).
+[MIT License](LICENSE)
