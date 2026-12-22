@@ -18,13 +18,16 @@
 <form id="form" autocomplete="off">
 <header><div class="wrap bar">
  <strong><svg><use href="#shield"/></svg>idor-check</strong>
- <label class="target">Target
- <select id="url">
-  <option value="http://127.0.0.1:8000">Invoices · 127.0.0.1:8000</option>
-  <option value="http://localhost:9000">Invoices · localhost:9000</option>
-  <option value="http://lab.test">Invoices · in memory</option>
-  <option value="orders">Orders · in memory</option>
- </select></label>
+ <label class="target">Base URL
+ <span class="presets">
+  <input id="url" type="url" list="examples" required value="http://127.0.0.1:8000" spellcheck="false">
+  <datalist id="examples">
+   <option value="http://127.0.0.1:8000">Local lab on 8000</option>
+   <option value="http://localhost:9000">Local lab on 9000</option>
+   <option value="http://lab.test">In-memory demo lab</option>
+  </datalist>
+ </span>
+ <button type="button" id="orders-demo" class="secondary">Orders demo</button></label>
 </div></header>
 <main class="wrap">
  <h1>Access check</h1>
@@ -32,9 +35,9 @@
  <div class="columns">
   <section>
    <div class="heading"><h2><svg><use href="#users"/></svg>Accounts</h2>
-    <button type="button" id="add-account">+ Add reader</button></div>
+    <button type="button" id="add-account">+ Add account</button></div>
    <div id="accounts"></div>
-   <p class="hint">Leave tokens blank to use the lab environment.</p>
+   <p class="hint">Enter tokens inline or leave them blank and set a token_env variable.</p>
   </section>
   <section>
    <div class="heading"><h2><svg><use href="#route"/></svg>Endpoints</h2>
@@ -63,8 +66,8 @@
 </template>
 <template id="endpoint">
  <div class="card endpoint">
-  <label>Path template<input readonly class="path" value="/invoices/{id}" required spellcheck="false"></label>
-  <label>ID<input class="number" type="number" required min="1" max="3"></label>
+  <label>Path template<input class="path" value="/invoices/{id}" required spellcheck="false" pattern=".*\\{id\\}"></label>
+  <label>ID<input class="number" type="text" required maxlength="128" spellcheck="false"></label>
   <label>Owner<select required></select></label>
   <label class="check"><input type="checkbox">Public</label>
   <button class="remove" type="button" aria-label="Remove endpoint"><svg><use href="#trash"/></svg></button>

@@ -7,6 +7,7 @@ const permission = document.querySelector("#permission");
 const error = document.querySelector("#error");
 const addAccount = document.querySelector("#add-account");
 const addEndpoint = document.querySelector("#add-endpoint");
+const ordersDemo = document.querySelector("#orders-demo");
 const lab = document.querySelector("#url");
 const orderOwners = ["maya", "noah", "zoe"];
 const explanations = {
@@ -22,54 +23,67 @@ function addCard(container, template) {
   card.querySelector("button").onclick = () => {
     card.remove();
     updateCaseButton();
+    updateEndpointOwners();
   };
   return card;
 }
 
-// Only additional simulated readers can be renamed or removed.
-function createAccount(name, fixed) {
+// Return the current list of account names from the form, ignoring blanks.
+function accountNames() {
+  return [...accounts.querySelectorAll(".name")].map(input => input.value.trim()).filter(Boolean);
+}
+
+// Add an account row. In the orders demo every account is a simulated reader.
+function createAccount(name, isSimulated) {
   const card = addCard(accounts, "#account");
   const input = card.querySelector(".name");
   input.value = name;
-  input.readOnly = fixed;
-  card.querySelector("button").hidden = fixed;
-  if (lab.value === "orders") {
+  input.oninput = updateEndpointOwners;
+  card.querySelector("input[type=password]").placeholder = isSimulated ? "Not needed" : "Bearer token";
+  if (isSimulated) {
     card.classList.add("simulated");
     card.querySelector("input[type=password]").closest("label").remove();
   }
+  updateEndpointOwners();
 }
 
-// In the orders demo the selected ID determines its owner.
+// Disable the add-endpoint button when the maximum number of cases is reached.
 function updateCaseButton() {
   addEndpoint.disabled = endpoints.childElementCount >= 24;
   addEndpoint.textContent = endpoints.childElementCount ? "+ Add case" : "+ Add first case";
 }
 
-// A fixed path and explicit owners prevent unsupported free-text cases.
-function createEndpoint(id, owner, shared) {
+// Refresh every endpoint owner dropdown so it always matches the account list.
+function updateEndpointOwners() {
+  const names = accountNames();
+  for (const card of endpoints.children) {
+    const select = card.querySelector("select");
+    const current = select.value;
+    select.replaceChildren();
+    let matched = false;
+    for (const name of names) {
+      select.add(new Option(name, name));
+      if (name === current) matched = true;
+    }
+    select.value = matched ? current : (names[0] || "");
+  }
+}
+
+// Add an endpoint row with an editable path template and owner taken from accounts.
+function createEndpoint(pathTemplate, resourceId, owner, isPublic) {
   const card = addCard(endpoints, "#endpoint");
   const number = card.querySelector(".number");
   const select = card.querySelector("select");
-  const orders = lab.value === "orders";
-  number.value = id;
-  card.querySelector("input[type=checkbox]").checked = shared;
-  for (const name of orders ? orderOwners : ["alice", "bob"]) {
-    select.add(new Option(name, name));
-  }
-  select.value = owner;
-  if (orders) {
-    card.querySelector(".path").value = "/orders/{id}";
-    card.querySelector(".check").hidden = true;
-    select.disabled = true;
-    number.oninput = () => { select.value = orderOwners[number.valueAsNumber - 1]; };
-    number.oninput();
-  }
+  card.querySelector(".path").value = pathTemplate;
+  number.value = resourceId;
+  card.querySelector("input[type=checkbox]").checked = isPublic;
+  for (const name of accountNames()) select.add(new Option(name, name));
+  select.value = accountNames().includes(owner) ? owner : accountNames()[0];
   updateCaseButton();
 }
 
-// A change of lab clears previous credentials, results and permission.
-function chooseLab() {
-  const orders = lab.value === "orders";
+// Reset the form for a generic network target with editable templates.
+function resetNetworkForm() {
   accounts.replaceChildren();
   endpoints.replaceChildren();
   permission.checked = false;
@@ -77,14 +91,31 @@ function chooseLab() {
   error.textContent = "";
   document.querySelector("#summary").textContent = "";
   document.querySelector("#results").replaceChildren(empty.cloneNode(true));
-  addAccount.hidden = !orders;
-  document.querySelector(".hint").textContent = orders
-    ? "Three simulated owners. Add readers using unique letters and digits."
-    : "Two fixed accounts. Leave tokens blank to use the lab environment.";
-  for (const name of orders ? orderOwners : ["alice", "bob"]) createAccount(name, true);
-  createEndpoint(1, "alice", false);
-  createEndpoint(2, "bob", false);
-  createEndpoint(3, "alice", !orders);
+  addAccount.hidden = false;
+  document.querySelector(".hint").textContent =
+    "Enter at least two accounts. Leave tokens blank to fall back to a token_env variable.";
+  createAccount("alice", false);
+  createAccount("bob", false);
+  createEndpoint("/invoices/{id}", "1", "alice", false);
+  createEndpoint("/invoices/{id}", "2", "bob", false);
+  createEndpoint("/invoices/{id}", "3", "alice", true);
+}
+
+// Reset the form for the fixed in-memory orders demo.
+function resetOrdersForm() {
+  accounts.replaceChildren();
+  endpoints.replaceChildren();
+  permission.checked = false;
+  updateButton();
+  error.textContent = "";
+  document.querySelector("#summary").textContent = "";
+  document.querySelector("#results").replaceChildren(empty.cloneNode(true));
+  addAccount.hidden = false;
+  document.querySelector(".hint").textContent = "Three simulated owners. Add readers using unique letters and digits.";
+  for (const name of orderOwners) createAccount(name, true);
+  createEndpoint("/orders/{id}", "1", "maya", false);
+  createEndpoint("/orders/{id}", "2", "noah", false);
+  createEndpoint("/orders/{id}", "3", "zoe", false);
 }
 
 // Order simulations never need a network destination or a bearer token.
@@ -92,26 +123,26 @@ function ordersPayload() {
   const readers = [];
   const numbers = [];
   for (const name of accounts.querySelectorAll(".name")) readers.push(name.value);
-  for (const id of endpoints.querySelectorAll(".number")) numbers.push(id.valueAsNumber);
+  for (const id of endpoints.querySelectorAll(".number")) numbers.push(id.value);
   return {demo: "orders", readers, numbers, permission: permission.checked};
 }
 
 // Collect only the fields needed by this one run.
 function payload() {
-  if (lab.value === "orders") return ordersPayload();
+  if (lab.value.trim() === "") return ordersPayload();
   const data = {
-    base_url: document.querySelector("#url").value.trim(),
+    base_url: lab.value.trim(),
     permission: permission.checked, accounts: [], endpoints: []
   };
   for (const card of accounts.children) {
     const password = card.querySelector("input[type=password]");
-    data.accounts.push({name: card.querySelector(".name").value, token: password.value});
-    password.value = "";
+    data.accounts.push({name: card.querySelector(".name").value, token: password ? password.value : ""});
+    if (password) password.value = "";
   }
   for (const card of endpoints.children) {
     data.endpoints.push({
       path_template: card.querySelector(".path").value,
-      resource_id: String(card.querySelector(".number").valueAsNumber),
+      resource_id: card.querySelector(".number").value,
       owner: card.querySelector("select").value,
       is_public: card.querySelector("input[type=checkbox]").checked
     });
@@ -186,8 +217,10 @@ function display(rows) {
 
 // Prevent double submissions even if the permission checkbox changes mid-run.
 function updateButton() {
-  lab.disabled = run.getAttribute("aria-busy") === "true";
-  run.disabled = !permission.checked || lab.disabled;
+  const busy = run.getAttribute("aria-busy") === "true";
+  lab.disabled = busy;
+  ordersDemo.disabled = busy;
+  run.disabled = !permission.checked || busy;
 }
 
 // Only the same-origin backend handles lab requests. Never send tokens to the URL field.
@@ -217,8 +250,8 @@ async function submit(event) {
 
 const empty = document.querySelector(".empty");
 addAccount.onclick = () => createAccount("", false);
-addEndpoint.onclick = () => createEndpoint(1, "alice", false);
+addEndpoint.onclick = () => createEndpoint("/invoices/{id}", "", "", false);
+ordersDemo.onclick = () => { lab.value = ""; resetOrdersForm(); };
 permission.onchange = updateButton;
-lab.onchange = chooseLab;
 document.querySelector("#form").onsubmit = submit;
-chooseLab();
+resetNetworkForm();
