@@ -5,12 +5,13 @@ user's private invoice. This kind of access-control flaw is called an insecure
 direct object reference (IDOR) or broken object level authorization (BOLA).
 
 The checker supports two ways to run the same FastAPI invoice lab. It sends
-GET requests only and accepts exactly these two addresses.
+GET requests only and accepts exactly the following addresses.
 
 | Config | `base_url` | `start_lab` | What runs |
 | --- | --- | --- | --- |
 | `config.example.yaml` | `http://lab.test` | `true` | In-memory app inside the CLI |
 | `config.uvicorn.yaml` | `http://127.0.0.1:8000` | `false` | An existing local lab process |
+| Alternate lab | `http://localhost:9000` | `false` | The same lab on port 9000 |
 
 Omitting `start_lab` means `false`. **Upgrading an existing config?** Add
 `start_lab: true` beside `base_url: http://lab.test` to keep using the in-memory
@@ -119,3 +120,20 @@ unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
 ```
 
 Released under the [MIT License](LICENSE).
+
+## Testing your own API
+
+Only test systems you own or have permission to test. This exercise supports
+the supplied invoice API only. For a second copy, start Uvicorn with
+`--host 127.0.0.1 --port 9000` and change the network settings in a copy of
+`config.uvicorn.yaml`. Keep the existing cases.
+
+```yaml
+start_lab: false
+base_url: http://localhost:9000
+allowed_hosts: ["127.0.0.1:8000", "localhost:9000"]
+```
+
+The default list contains `127.0.0.1` and `localhost`. You can narrow it by
+host and port. Adding a host cannot enable a third address or skip lab
+verification. The client pins localhost to IPv4 loopback and refuses redirects.

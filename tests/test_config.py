@@ -55,3 +55,13 @@ def test_uvicorn_address_cannot_enable_in_memory_lab(tmp_path: Path) -> None:
     path.write_text(example.replace("start_lab: false", "start_lab: true"))
     with pytest.raises(ValueError, match="in-memory"):
         load_config(path)
+
+
+def test_unlisted_lab_port_is_rejected(tmp_path: Path) -> None:
+    """Try a restricted config in a temp directory. Fail if accepted, else return nothing."""
+    # Allowing one lab address cannot authorize the other address.
+    path = tmp_path / "config.yaml"
+    example = Path("config.uvicorn.yaml").read_text()
+    path.write_text(example + "\nallowed_hosts: ['localhost:9000']\n")
+    with pytest.raises(ValueError, match="Add 127.0.0.1:8000 to allowed_hosts"):
+        load_config(path)

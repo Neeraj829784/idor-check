@@ -28,9 +28,11 @@ def lab_client(base_url: str) -> httpx.AsyncClient:
     """Return an isolated client for an exact lab URL. Raise ValueError for other URLs."""
     # Match complete addresses before reading credentials. Disable proxies and redirects
     # so an invoice request cannot be forwarded outside the lab.
-    if base_url == config.LOCAL_URL:
+    if base_url in (config.LOCAL_URL, config.SECOND_URL):
         return httpx.AsyncClient(
-            base_url=config.LOCAL_URL, trust_env=False, follow_redirects=False
+            base_url=base_url.replace("localhost", "127.0.0.1"),
+            trust_env=False,
+            follow_redirects=False,
         )
     if base_url != config.MEMORY_URL:
         raise ValueError("Unknown lab address. Use a URL from the example configs.")
@@ -54,12 +56,12 @@ async def get_invoice(base_url: str, invoice_id: int, user: str) -> httpx.Respon
             tokens = lab_tokens()
             if user not in tokens:
                 raise ValueError("Unknown lab user. Choose alice or bob.")
-            if base_url == config.LOCAL_URL:
+            if base_url in (config.LOCAL_URL, config.SECOND_URL):
                 await verify_lab(client, tokens)
             # Only GET is needed to demonstrate read access. Writes could alter the next test.
             headers = {"Authorization": "Bearer " + tokens[user]}
             return await client.get(f"/invoices/{invoice_id}", headers=headers)
     except httpx.HTTPError:
         raise ValueError(
-            "Lab connection failed. Check that Uvicorn is running on 127.0.0.1:8000."
+            "Lab connection failed. Check that Uvicorn is running at the chosen lab address."
         ) from None

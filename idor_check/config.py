@@ -10,6 +10,9 @@ MEMORY_URL = "http://lab.test"
 LOCAL_URL = "http://127.0.0.1:8000"
 
 
+SECOND_URL = "http://localhost:9000"
+
+
 class InvoiceCase(BaseModel):
     """Parse ID, owner and visibility into a case. Invalid fields raise ValidationError."""
 
@@ -26,6 +29,7 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     base_url: str
     start_lab: bool = False
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
     cases: list[InvoiceCase] = Field(min_length=1)
 
 
@@ -58,7 +62,14 @@ def check_lab_address(config: Config) -> None:
     # Require an explicit opt-in. A typo must never silently switch the app being tested.
     if config.start_lab and config.base_url != MEMORY_URL:
         raise ValueError(f"Wrong in-memory URL. Use {MEMORY_URL} with start_lab: true.")
-    if not config.start_lab and config.base_url != LOCAL_URL:
+    if config.start_lab:
+        return
+    if config.base_url not in (LOCAL_URL, SECOND_URL):
         raise ValueError(
-            f"Use {LOCAL_URL} for Uvicorn or set start_lab: true with {MEMORY_URL}."
+            f"Use {LOCAL_URL} or {SECOND_URL} for Uvicorn or start_lab: true with {MEMORY_URL}."
         )
+    # Only compare exact, known loopback addresses. A port in the list narrows access.
+    address = config.base_url.removeprefix("http://")
+    host = address.split(":")[0]
+    if address not in config.allowed_hosts and host not in config.allowed_hosts:
+        raise ValueError(f"Lab host blocked. Add {address} to allowed_hosts in the config.")

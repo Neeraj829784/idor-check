@@ -64,3 +64,17 @@ def test_mismatched_server_credentials_stop_the_run(
     assert "Cannot verify" in result.output
     assert os.environ["LAB_BOB_TOKEN"] not in result.output
     assert not Path("report.json").exists()
+
+
+def test_allowed_localhost_alias_reaches_verified_lab(
+    local_lab: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Use the fixture and a second alias. Return nothing or fail if lab access is blocked."""
+    # Route localhost to the disposable lab and restrict it to its assigned port.
+    alias = config.LOCAL_URL.replace("127.0.0.1", "localhost")
+    monkeypatch.setattr(config, "SECOND_URL", alias)
+    settings = local_lab.read_text().replace(config.LOCAL_URL, alias)
+    local_lab.write_text(settings + f"\nallowed_hosts: ['{alias[7:]}']\n")
+    result = CliRunner().invoke(app, ["run", str(local_lab)])
+    assert result.exit_code == 0
+    assert "findings: 2" in result.output
