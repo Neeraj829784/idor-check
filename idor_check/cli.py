@@ -8,7 +8,7 @@ import typer
 from idor_check.checker import check_case
 from idor_check.config import Config, load_config
 from idor_check.report import result_row, write_report
-from lab.app import lab_mode
+from lab.settings import lab_mode
 
 # Avoid rich tracebacks that might expose local variables containing credentials.
 app = typer.Typer(pretty_exceptions_enable=False)
@@ -34,8 +34,10 @@ def run(config: Path) -> None:
     """Read a YAML path and write results. Return nothing or raise typer.Exit on failure."""
     try:
         settings = load_config(config)
-        mode = lab_mode()
-        # HTTPX talks to the async app in memory. Start its event loop once per run.
+        mode = "local Uvicorn"
+        if settings.start_lab:
+            mode = lab_mode()
+        # Only the server process knows its own LAB_MODE when using Uvicorn.
         rows = asyncio.run(run_cases(settings))
         typer.echo(f"Invoice lab ({mode})")
         write_report(rows)

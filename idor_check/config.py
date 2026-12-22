@@ -6,6 +6,9 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+MEMORY_URL = "http://lab.test"
+LOCAL_URL = "http://127.0.0.1:8000"
+
 
 class InvoiceCase(BaseModel):
     """Parse ID, owner and visibility into a case. Invalid fields raise ValidationError."""
@@ -21,8 +24,8 @@ class Config(BaseModel):
     """Parse the lab address and cases into settings. Invalid fields raise ValidationError."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
-    # This single allowed name identifies the in-process app. Never accept a network host.
-    base_url: Literal["http://lab.test"]
+    base_url: str
+    start_lab: bool = False
     cases: list[InvoiceCase] = Field(min_length=1)
 
 
@@ -31,7 +34,7 @@ def load_config(path: Path) -> Config:
     try:
         # Safe loading prevents YAML tags from constructing arbitrary Python objects.
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return Config.model_validate(data)
+        config = Config.model_validate(data)
     except (OSError, UnicodeError):
         raise ValueError("Unreadable config. Check path, permissions and UTF-8.") from None
     except yaml.YAMLError:
@@ -41,7 +44,21 @@ def load_config(path: Path) -> Config:
     except ValidationError:
         # YAML might contain a pasted secret. Do not echo invalid input in an error message.
         raise ValueError(
-            "Invalid lab settings. Use http://lab.test and at least one case with "
+            "Invalid lab settings. Use base_url, a boolean start_lab and cases with "
             "invoice_id (1–3), owner (alice or bob) and public (true or false). "
             "Remove extra fields."
         ) from None
+
+    check_lab_address(config)
+    return config
+
+
+def check_lab_address(config: Config) -> None:
+    """Check the address and startup choice. Return nothing or raise ValueError on mismatch."""
+    # Require an explicit opt-in. A typo must never silently switch the app being tested.
+    if config.start_lab and config.base_url != MEMORY_URL:
+        raise ValueError(f"Wrong in-memory URL. Use {MEMORY_URL} with start_lab: true.")
+    if not config.start_lab and config.base_url != LOCAL_URL:
+        raise ValueError(
+            f"Use {LOCAL_URL} for Uvicorn or set start_lab: true with {MEMORY_URL}."
+        )

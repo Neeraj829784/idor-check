@@ -1,4 +1,5 @@
-# The client sends requests directly to the bundled app in memory.
+# Explicitly load the in-memory lab for this run.
+start_lab: true
 base_url: http://lab.test
 cases:
   - invoice_id: 1

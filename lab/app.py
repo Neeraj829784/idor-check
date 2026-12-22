@@ -1,8 +1,9 @@
 """Serve three made-up invoices to demonstrate a missing ownership check."""
 
-import os
-
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import PlainTextResponse
+
+from lab.settings import lab_mode, lab_proof, lab_tokens
 
 app = FastAPI()
 invoices: dict[int, dict[str, str | int | bool]] = {
@@ -12,30 +13,13 @@ invoices: dict[int, dict[str, str | int | bool]] = {
 }
 
 
-def lab_tokens() -> dict[str, str]:
-    """Read both lab tokens from the environment. Raise ValueError for unusable identities."""
-    alice = os.getenv("LAB_ALICE_TOKEN", "")
-    bob = os.getenv("LAB_BOB_TOKEN", "")
-    # Reject whitespace and control characters before putting a token in a header.
-    for token in (alice, bob):
-        if not token or not token.isascii() or not token.isprintable() or " " in token:
-            raise ValueError(
-                "Missing or invalid lab token. Set LAB_ALICE_TOKEN and LAB_BOB_TOKEN "
-                "to nonempty printable ASCII values without spaces."
-            )
-    # Equal credentials would make the two requests look like the same user.
-    if alice == bob:
-        raise ValueError("Identical lab tokens. Give each lab user a different token.")
-    return {"alice": alice, "bob": bob}
-
-
-def lab_mode() -> str:
-    """Return LAB_MODE or the secure default. Raise ValueError for an unknown mode."""
-    mode = os.getenv("LAB_MODE", "secure")
-    # A typo must never turn off the ownership check.
-    if mode not in ("secure", "vulnerable"):
-        raise ValueError("Invalid LAB_MODE. Choose secure or vulnerable.")
-    return mode
+@app.get("/_lab/proof", response_class=PlainTextResponse)
+def prove_lab_identity(challenge: str) -> str:
+    """Return proof for the client's nonce. Raise HTTPException for bad lab settings."""
+    try:
+        return lab_proof(challenge, lab_tokens())
+    except ValueError as error:
+        raise HTTPException(500, str(error)) from error
 
 
 def signed_in_user(authorization: str, tokens: dict[str, str]) -> str:

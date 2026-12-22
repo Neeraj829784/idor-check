@@ -4,11 +4,20 @@ A Python 3.12 exercise in checking whether one signed-in user can read another
 user's private invoice. This kind of access-control flaw is called an insecure
 direct object reference (IDOR) or broken object level authorization (BOLA).
 
-The CLI runs a tiny FastAPI app in memory. HTTPX sends GET requests directly
-to that app. The only allowed address is `http://lab.test`, a name used
-inside the process. The checker has no network target option.
+The checker supports two ways to run the same FastAPI invoice lab. It sends
+GET requests only and accepts exactly these two addresses.
 
-## Run both modes
+| Config | `base_url` | `start_lab` | What runs |
+| --- | --- | --- | --- |
+| `config.example.yaml` | `http://lab.test` | `true` | In-memory app inside the CLI |
+| `config.uvicorn.yaml` | `http://127.0.0.1:8000` | `false` | An existing local lab process |
+
+Omitting `start_lab` means `false`. **Upgrading an existing config?** Add
+`start_lab: true` beside `base_url: http://lab.test` to keep using the in-memory
+lab. The CLI rejects conflicting settings and other URLs. It never starts a
+fallback app if the separate lab is unavailable.
+
+## Run both modes in memory
 
 From Bash with Python 3.12 installed, clone the repo and install the project.
 
@@ -62,15 +71,33 @@ request. Success means an HTTP 2xx response.
 | Succeeded | Succeeded | Private, different JSON | inconclusive |
 | Succeeded | Any other status | Any | inconclusive |
 
-## Explore the lab
+## Check a separately running Uvicorn lab
 
-To view the fake API separately, run this in the same shell with the lab
-credentials set. Open [the local API docs](http://127.0.0.1:8000/docs) and
-stop the server with Ctrl+C. The CLI always uses its own in-memory instance.
+Use the same Bash session with the virtual environment and disposable tokens
+from setup. Start the lab in the background so the CLI inherits the same tokens.
 
 ```bash
-LAB_MODE=secure python -m uvicorn lab.app:app --host 127.0.0.1 --port 8000
+LAB_MODE=vulnerable python -m uvicorn lab.app:app --host 127.0.0.1 --port 8000 &
+lab_pid=$!
 ```
+
+Wait for Uvicorn to announce startup, then run the checker and stop the server.
+
+```bash
+idor-check run config.uvicorn.yaml
+kill "$lab_pid"
+```
+
+Expect two findings. Repeat with `LAB_MODE=secure` on the **server** for zero.
+The CLI ignores its own `LAB_MODE` for this config. You can also open the
+[local API docs](http://127.0.0.1:8000/docs) while Uvicorn is running.
+
+Before sending either user's bearer token, the checker sends a fresh random
+challenge to `GET /_lab/proof`. The lab uses both disposable tokens to compute
+a matching proof. This helps catch another process listening on the same port
+or a server started with different credentials. If verification fails, stop
+the old lab and restart it from the same shell as the checker. HTTPX ignores
+environment proxies and never follows redirects.
 
 ## Limits and responsible use
 

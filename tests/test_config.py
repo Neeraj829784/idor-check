@@ -35,3 +35,23 @@ def test_broken_or_empty_config_explains_the_fix(tmp_path: Path, contents: str) 
     path.write_text(contents)
     with pytest.raises(ValueError, match="Check|Use"):
         load_config(path)
+
+
+def test_in_memory_lab_needs_explicit_opt_in(tmp_path: Path) -> None:
+    """Load a temporary config without a flag. Fail on silent startup, else return nothing."""
+    # Old configs should tell the user how to opt in instead of launching the bundled app.
+    example = Path("config.example.yaml").read_text()
+    path = tmp_path / "config.yaml"
+    path.write_text(example.replace("start_lab: true", ""))
+    with pytest.raises(ValueError, match="start_lab: true"):
+        load_config(path)
+
+
+def test_uvicorn_address_cannot_enable_in_memory_lab(tmp_path: Path) -> None:
+    """Read conflicting settings from a temp file. Return nothing or fail if accepted."""
+    # An explicit Uvicorn URL should never run against a different lab.
+    example = Path("config.uvicorn.yaml").read_text()
+    path = tmp_path / "config.yaml"
+    path.write_text(example.replace("start_lab: false", "start_lab: true"))
+    with pytest.raises(ValueError, match="in-memory"):
+        load_config(path)

@@ -1,0 +1,66 @@
+"""Check the CLI against a separate Uvicorn process serving only the fake invoice lab."""
+
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from idor_check import config
+from idor_check.cli import app
+
+
+@pytest.fixture
+def local_lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Start a fake lab and yield its temporary config. Startup errors fail the test."""
+    # Reserve a fresh loopback port so the test never touches a developer's running lab.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        address = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        example = Path("config.uvicorn.yaml").read_text()
+        path = tmp_path / "local.yaml"
+        path.write_text(example.replace(config.LOCAL_URL, address))
+        monkeypatch.setattr(config, "LOCAL_URL", address)
+        descriptor = listener.fileno()
+        command = [sys.executable, "-m", "uvicorn", "lab.app:app", "--fd", str(descriptor)]
+        monkeypatch.setenv("LAB_MODE", "vulnerable")
+        with subprocess.Popen(command, pass_fds=(descriptor,)) as server:
+            try:
+                monkeypatch.setenv("LAB_MODE", "secure")
+                monkeypatch.chdir(tmp_path)
+                yield path
+            finally:
+                server.terminate()
+                server.wait(timeout=10)
+
+
+def test_cli_checks_the_separately_running_lab(local_lab: Path) -> None:
+    """Use the Uvicorn fixture path. Return nothing or fail if server results are missing."""
+    # Only the separate server is vulnerable. A fallback would report zero findings.
+    result = CliRunner().invoke(app, ["run", str(local_lab)])
+    assert result.exit_code == 0, result.output
+    report = Path("report.json").read_text()
+    assert json.loads(report)["findings"] == 2
+    assert "local Uvicorn" in result.output
+    for name in ("LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"):
+        assert os.environ[name] not in result.output + report
+
+
+def test_mismatched_server_credentials_stop_the_run(
+    local_lab: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Change one token for the client. Return nothing or fail if the CLI trusts the server."""
+    # A server with different credentials cannot establish a meaningful comparison.
+    monkeypatch.setenv("LAB_BOB_TOKEN", secrets.token_hex())
+    result = CliRunner().invoke(app, ["run", str(local_lab)])
+    assert result.exit_code == 1
+    assert "Cannot verify" in result.output
+    assert os.environ["LAB_BOB_TOKEN"] not in result.output
+    assert not Path("report.json").exists()

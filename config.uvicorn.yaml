@@ -1,0 +1,13 @@
+# Use the separately running invoice lab on this computer.
+start_lab: false
+base_url: http://127.0.0.1:8000
+cases:
+  - invoice_id: 1
+    owner: alice
+    public: false
+  - invoice_id: 2
+    owner: bob
+    public: false
+  - invoice_id: 3
+    owner: alice
+    public: true
