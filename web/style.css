@@ -1,0 +1,98 @@
+/* Shared lab controls and a responsive two-column workspace. */
+:root {
+  color-scheme: dark;
+  --bg: #0B1120;
+  --panel: #172033;
+  --border: #263244;
+  --accent: #14B8A6;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --mono: "JetBrains Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, sans-serif }
+.wrap { width: min(1180px, 92%); margin: auto }
+header { background: #10192a; border-bottom: 1px solid var(--border) }
+.bar, .heading, .actions, strong, h2, .check, .target, button, .empty {
+  display: flex; align-items: center; gap: 10px;
+}
+.bar, .heading { justify-content: space-between }
+.bar { padding: 20px 0 }
+strong { font-size: 23px; letter-spacing: -.8px }
+svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+strong svg { width: 33px; height: 36px }
+.symbols { position: absolute; width: 0; height: 0 }
+.target { white-space: nowrap; font-size: 14px; gap: 16px }
+.target input { width: min(360px, 50vw); margin: 0 }
+main { padding: 38px 0 60px }
+h1, h2, p { margin: 0 }
+h1 { font-size: 32px; letter-spacing: -1px }
+p, output { color: var(--muted) }
+h2 { font-size: 19px; letter-spacing: -.4px }
+.columns { display: grid; grid-template-columns: 4fr 6fr; gap: 26px; margin-top: 32px }
+.heading { margin-bottom: 15px; flex-wrap: wrap }
+button, input, select { font: inherit; color: inherit }
+button, summary, select, .check, input[type=checkbox] { cursor: pointer }
+button {
+  border-radius: 9px; color: #5eead4; border: 1px solid #1e544f;
+  background: #113030; padding: 8px 13px; font-size: 13px; font-weight: 600;
+  transition: background .18s, border-color .18s;
+}
+button:hover:enabled { background: #16403d; border-color: var(--accent) }
+button:disabled { cursor: not-allowed; opacity: .54 }
+.card, details, .empty { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 12px }
+.card { display: grid; gap: 12px; align-items: end; padding: 17px }
+.card:hover, details:hover { border-color: #42516a }
+.account { grid-template-columns: 2fr 3fr auto }
+.endpoint { grid-template-columns: minmax(160px, 2fr) 64px minmax(90px, 1fr) auto auto }
+label { color: #b5c2d5; font-size: 13px; font-weight: 500 }
+input:not([type=checkbox]), select {
+  display: block; width: 100%; background: #0e1627; color: var(--text);
+  font-size: 14px; padding: 0 11px; border: 1px solid #334157; border-radius: 8px; height: 42px;
+}
+.card input, select { margin-top: 6px }
+input::placeholder { color: var(--muted) }
+.target input[type=url] { width: min(360px, 50vw) }
+.path, #url, .number, pre, code { font-family: var(--mono) }
+.check { height: 42px; gap: 8px }
+input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent) }
+.remove { height: 42px; padding: 6px; border-color: transparent; background: transparent }
+.remove svg { stroke: var(--muted); width: 18px }
+.remove:hover:enabled { background: #ef44441a; border-color: transparent }
+.remove:hover svg { stroke: #EF4444 }
+.hint { font-size: 13px }
+.actions { flex-direction: column; padding: 20px 0 30px; margin-bottom: 28px; border-bottom: 1px solid var(--border) }
+.actions label { font-size: 14px; height: auto }
+#run { background: var(--accent); color: #061d21; font-size: 16px; width: min(420px,100%); justify-content: center; padding: 15px }
+#run:hover:enabled { background: #2dd4bf }
+#run span { border: 7px solid transparent; border-left: 11px solid currentColor; border-right: 0 }
+#run[aria-busy=true] span { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; width: 16px; height: 16px; animation: spin .7s infinite linear }
+@keyframes spin { to { transform: rotate(360deg) } }
+#error { color: #fca5a5; text-align: center; margin-bottom: 16px }
+.empty { flex-direction: column; background: #10192a; border-style: dashed; padding: 28px; gap: 4px; text-align: center }
+.empty svg { margin-bottom: 6px; width: 32px; height: 32px }
+.empty p, output { font-size: 14px }
+summary { padding: 20px }
+summary code { margin: 0 15px }
+summary p { display: inline }
+.badge { font: 700 12px Inter, system-ui; padding: 5px 9px; border-radius: 7px }
+.pass { background: #22C55E22; color: #86efac }
+.potential_idor { background: #EF444422; color: #fca5a5 }
+.inconclusive { background: #F59E0B22; color: #fcd34d }
+.responses { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 20px 20px }
+pre { padding: 16px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 10px }
+:focus-visible { outline: 3px solid #5eead4; outline-offset: 3px }
+@media (max-width: 1060px) {
+  .columns { grid-template-columns: 1fr }
+}
+@media (max-width: 650px) {
+  .bar, .target { align-items: stretch; flex-direction: column; gap: 8px }
+  .target input[type=url] { width: 100% }
+  .endpoint { grid-template-columns: 1fr 70px auto }
+  .endpoint label:first-child { grid-column: span 2 }
+  .card { padding: 12px; gap: 8px }
+  .responses { grid-template-columns: 1fr }
+  main { padding-top: 22px }
+  summary p { display: block; margin-top: 10px }
+  .actions input { flex-shrink: 0 }
+}

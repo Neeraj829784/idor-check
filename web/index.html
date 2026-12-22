@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Local invoice comparison form. Templates keep repeated controls accessible. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>idor-check · Invoice lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Z M8 11l3 3 5-5"/></symbol>
+ <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/></symbol>
+ <symbol id="route" viewBox="0 0 24 24"><path d="M6 8 2 12l4 4m12-8 4 4-4 4M15 4 9 20"/></symbol>
+ <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+</svg>
+<form id="form" autocomplete="off">
+<header><div class="wrap bar">
+ <strong><svg><use href="#shield"/></svg>idor-check</strong>
+ <label class="target">Target base URL
+ <input type="url" id="url" required value="http://127.0.0.1:8000" list="labs" spellcheck="false">
+ </label>
+ <datalist id="labs"><option value="http://127.0.0.1:8000"><option value="http://localhost:9000"><option value="http://lab.test"></datalist>
+</div></header>
+<main class="wrap">
+ <h1>Access check</h1>
+ <p>Compare what an invoice owner and another account can read in the local lab.</p>
+ <div class="columns">
+  <section>
+   <div class="heading"><h2><svg><use href="#users"/></svg>Accounts</h2>
+    <button type="button" id="add-account">+ Add account</button></div>
+   <div id="accounts"></div>
+   <p class="hint">Leave tokens blank to use the lab environment.</p>
+  </section>
+  <section>
+   <div class="heading"><h2><svg><use href="#route"/></svg>Endpoints</h2>
+    <button type="button" id="add-endpoint">+ Add endpoint</button></div>
+   <div id="endpoints"></div>
+  </section>
+ </div>
+ <div class="actions">
+  <label class="check"><input type="checkbox" id="permission"> I own this system or have permission to test it</label>
+  <button id="run" disabled><span aria-hidden="true"></span>Run IDOR check</button>
+ </div>
+ <p role="alert" id="error"></p>
+ <div class="heading"><h2>Results</h2><output id="summary"></output></div>
+ <div id="results">
+  <div class="empty"><svg><use href="#shield"/></svg><b>Ready when you are</b>
+  <p>Run a check to see each pair of responses here.</p></div>
+ </div>
+</main>
+</form>
+<template id="account">
+ <div class="card account">
+  <label>Name<input class="name" required maxlength="24" spellcheck="false"></label>
+  <label>Token<input type="password" autocomplete="off" placeholder="Use lab token" maxlength="512"></label>
+  <button class="remove" type="button" aria-label="Remove account"><svg><use href="#trash"/></svg></button>
+ </div>
+</template>
+<template id="endpoint">
+ <div class="card endpoint">
+  <label>Path template<input class="path" value="/invoices/{id}" required spellcheck="false"></label>
+  <label>ID<input class="number" type="number" required min="1" max="3"></label>
+  <label>Owner<select required></select></label>
+  <label class="check"><input type="checkbox">Public</label>
+  <button class="remove" type="button" aria-label="Remove endpoint"><svg><use href="#trash"/></svg></button>
+ </div>
+</template>
+</body>
+</html>

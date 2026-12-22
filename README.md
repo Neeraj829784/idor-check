@@ -137,3 +137,31 @@ allowed_hosts: ["127.0.0.1:8000", "localhost:9000"]
 The default list contains `127.0.0.1` and `localhost`. You can narrow it by
 host and port. Adding a host cannot enable a third address or skip lab
 verification. The client pins localhost to IPv4 loopback and refuses redirects.
+
+## Web UI
+
+From the activated environment with both disposable lab tokens set, start
+the local server and the UI in the same Bash session.
+
+```bash
+LAB_MODE=vulnerable python -m uvicorn lab.app:app --host 127.0.0.1 --port 8000 &
+lab_pid=$!
+idor-check ui
+```
+
+Open [idor-check](http://127.0.0.1:8765). The default target is the verified
+lab on port 8000. Use `idor-check ui config.uvicorn.yaml` to apply a YAML
+host restriction. Select `http://lab.test` for an in-memory run using the
+UI process's own `LAB_MODE`. The host list only applies to network requests.
+
+1. Use the two seeded accounts, alice and bob. Blank token fields use the
+   environment. Entered values must match it and clear on submission. Remove
+   an account to enable its replacement.
+2. Keep the path `/invoices/{id}`. Choose an ID from 1 to 3, the intended
+   owner and whether sharing is public. You can compare up to 24 cases.
+3. Confirm permission and choose **Run IDOR check**. Expand a result to see
+   status codes and the first 1,024 characters of each redacted lab body.
+   Browser runs do not write a report file.
+
+Stop the UI with Ctrl+C and run `kill "$lab_pid"` to stop the lab. Restart
+the lab with `LAB_MODE=secure` to see how the same checks pass.

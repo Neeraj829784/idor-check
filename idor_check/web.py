@@ -1,0 +1,129 @@
+"""Serve the local teaching UI and return bounded previews of synthetic invoices."""
+
+import json
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, SecretStr
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from idor_check.checker import compare_invoice, other_user
+from idor_check.config import MEMORY_URL, Config, InvoiceCase, check_lab_address
+from lab.settings import lab_tokens
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.state.allowed_hosts = ["127.0.0.1", "localhost"]
+
+
+class Account(BaseModel):
+    """Parse a seeded name and optional token. Invalid input raises ValidationError."""
+
+    name: Literal["alice", "bob"]
+    token: SecretStr = SecretStr("")
+
+
+class Endpoint(InvoiceCase):
+    """Parse a lab case and its fixed path template. Bad fields raise ValidationError."""
+
+    path: Literal["/invoices/{id}"]
+
+
+class Run(BaseModel):
+    """Validate a form submission into a run. Invalid fields raise ValidationError."""
+
+    base_url: str
+    accounts: list[Account] = Field(min_length=2, max_length=2)
+    endpoints: list[Endpoint] = Field(min_length=1, max_length=24)
+    permission: Literal[True]
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_form(request: Request, error: RequestValidationError) -> JSONResponse:
+    """Return a safe form error for a request and validation failure. No expected errors."""
+    # Default validation errors can echo entire input objects, including token fields.
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": "Confirm permission. Use alice and bob with /invoices/{id} and IDs 1–3."
+        },
+    )
+
+
+def check_accounts(accounts: list[Account]) -> dict[str, str]:
+    """Return lab credentials after checking accounts. Raise ValueError on mismatch."""
+    if accounts[0].name == accounts[1].name:
+        raise ValueError("Duplicate account. Use alice and bob once each.")
+    tokens = lab_tokens()
+    for account in accounts:
+        # Blank means use the server's disposable lab credential. Never change process state.
+        supplied = account.token.get_secret_value()
+        if supplied and supplied != tokens[account.name]:
+            raise ValueError("Token mismatch. Use matching lab tokens or leave both blank.")
+    return tokens
+
+
+def preview(response: httpx.Response | None, tokens: dict[str, str]) -> dict[str, str | int]:
+    """Return a bounded lab response preview or a skipped marker. No expected errors."""
+    if response is None:
+        return {"status": "Skipped", "body": "No valid owner baseline."}
+    # Only synthetic invoice bodies enter the UI. Headers can contain credentials.
+    body = response.text
+    try:
+        body = json.dumps(response.json(), indent=2)
+    except ValueError:
+        pass
+    for token in tokens.values():
+        # Quotes and backslashes can be escaped in JSON, so remove both forms.
+        escaped = json.dumps(token)[1:-1]
+        body = body.replace(escaped, "[redacted]")
+        body = body.replace(token, "[redacted]")
+    return {"status": response.status_code, "body": body[:1024]}
+
+
+async def results(settings: Config, tokens: dict[str, str]) -> list[dict[str, object]]:
+    """Build safe rows for checked settings and credentials. Lab failures raise ValueError."""
+    rows = []
+    for case in settings.cases:
+        verdict, owner, other = await compare_invoice(settings.base_url, case)
+        rows.append(
+            {
+                "path": f"/invoices/{case.invoice_id}",
+                "result": verdict,
+                "owner": case.owner,
+                "other": other_user(case.owner),
+                "owner_response": preview(owner, tokens),
+                "other_response": preview(other, tokens),
+            }
+        )
+    return rows
+
+
+@app.post("/api/run")
+async def run(form: Run, request: Request) -> JSONResponse:
+    """Run a validated browser request and return JSON. Raise HTTPException for unsafe input."""
+    # A different site must not be able to trigger a lab run using the local credentials.
+    origin = request.headers.get("origin")
+    if origin and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Open the UI from the printed local URL.")
+    settings = Config(
+        base_url=form.base_url,
+        start_lab=form.base_url == MEMORY_URL,
+        cases=form.endpoints,
+        allowed_hosts=app.state.allowed_hosts,
+    )
+    try:
+        check_lab_address(settings)
+        tokens = check_accounts(form.accounts)
+        rows = await results(settings, tokens)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from None
+    return JSONResponse({"results": rows}, headers={"Cache-Control": "no-store"})
+
+
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "web", html=True))

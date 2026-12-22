@@ -49,3 +49,21 @@ def run(config: Path) -> None:
             "Cannot write report.json. Check directory permissions and disk space.", err=True
         )
         raise typer.Exit(1) from None
+
+
+@app.command()
+def ui(config: Path | None = None) -> None:
+    """Serve the UI with an optional YAML host list. Invalid config raises typer.Exit."""
+    import uvicorn
+
+    from idor_check.web import app as web_app
+
+    if config:
+        try:
+            web_app.state.allowed_hosts = load_config(config).allowed_hosts
+        except ValueError as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(1) from None
+    # Stay private to this machine and avoid logging request URLs.
+    typer.echo("Open http://127.0.0.1:8765")
+    uvicorn.run(web_app, host="127.0.0.1", port=8765, access_log=False)

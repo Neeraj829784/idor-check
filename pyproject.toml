@@ -24,7 +24,10 @@ dev = ["pytest>=8,<10", "ruff>=0.9"]
 idor-check = "idor_check.cli:app"
 
 [tool.setuptools]
-packages = ["idor_check", "lab"]
+packages = ["idor_check", "lab", "web"]
+
+[tool.setuptools.package-data]
+web = ["*.html", "*.css", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
