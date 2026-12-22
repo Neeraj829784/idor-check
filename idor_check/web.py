@@ -1,4 +1,4 @@
-"""Serve the local teaching UI and return bounded previews of synthetic invoices."""
+"""Serve the local teaching UI and return bounded previews of synthetic lab records."""
 
 import json
 from pathlib import Path
@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from idor_check.checker import compare_invoice, other_user
 from idor_check.config import MEMORY_URL, Config, InvoiceCase, check_lab_address
+from lab.orders import compare_order, owners
 from lab.settings import lab_tokens
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -43,15 +44,42 @@ class Run(BaseModel):
     permission: Literal[True]
 
 
+class OrdersRun(BaseModel, extra="forbid"):
+    """Parse a fixed in-memory demo request. Bad fields raise ValidationError."""
+
+    demo: Literal["orders"]
+    permission: Literal[True]
+    readers: list[str]
+    numbers: list[Literal[1, 2, 3]] = Field(min_length=1, max_length=24)
+
+
+async def order_results(form: OrdersRun) -> JSONResponse:
+    """Return grouped synthetic order reads. Invalid demo inputs raise HTTPException."""
+    # Only short simulation labels go into the toy role header. No browser tokens are used.
+    if len(set(form.readers)) != len(form.readers) or not set(owners).issubset(form.readers):
+        raise HTTPException(
+            422, "Keep all three owners and give each extra reader a unique name."
+        )
+    for name in form.readers:
+        if not name.isascii() or not name.isalnum() or len(name) > 24:
+            raise HTTPException(422, "Use 1–24 letters or digits for each simulated reader.")
+    rows = []
+    try:
+        for number in form.numbers:
+            pairs = await compare_order(number, form.readers)
+            rows.append({"path": f"/orders/{number}", "comparisons": pairs})
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from None
+    return JSONResponse({"results": rows}, headers={"Cache-Control": "no-store"})
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_form(request: Request, error: RequestValidationError) -> JSONResponse:
     """Return a safe form error for a request and validation failure. No expected errors."""
     # Default validation errors can echo entire input objects, including token fields.
     return JSONResponse(
         status_code=422,
-        content={
-            "detail": "Confirm permission. Use alice and bob with /invoices/{id} and IDs 1–3."
-        },
+        content={"detail": "Confirm permission and select at least one valid lab case."},
     )
 
 
@@ -105,12 +133,14 @@ async def results(settings: Config, tokens: dict[str, str]) -> list[dict[str, ob
 
 
 @app.post("/api/run")
-async def run(form: Run, request: Request) -> JSONResponse:
+async def run(form: Run | OrdersRun, request: Request) -> JSONResponse:
     """Run a validated browser request and return JSON. Raise HTTPException for unsafe input."""
     # A different site must not be able to trigger a lab run using the local credentials.
     origin = request.headers.get("origin")
     if origin and origin != str(request.base_url).rstrip("/"):
         raise HTTPException(403, "Open the UI from the printed local URL.")
+    if isinstance(form, OrdersRun):
+        return await order_results(form)
     settings = Config(
         base_url=form.base_url,
         start_lab=form.base_url == MEMORY_URL,

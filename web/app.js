@@ -7,9 +7,11 @@ const permission = document.querySelector("#permission");
 const error = document.querySelector("#error");
 const addAccount = document.querySelector("#add-account");
 const addEndpoint = document.querySelector("#add-endpoint");
+const lab = document.querySelector("#url");
+const orderOwners = ["maya", "noah", "zoe"];
 const explanations = {
   pass: "The other account was denied access.",
-  potential_idor: "Both accounts received the same private invoice.",
+  potential_idor: "Both accounts received the same private record.",
   inconclusive: "The responses could not establish who has access."
 };
 
@@ -19,45 +21,84 @@ function addCard(container, template) {
   container.append(card);
   card.querySelector("button").onclick = () => {
     card.remove();
-    refreshOwners();
+    updateCaseButton();
   };
   return card;
 }
 
-// The lab has exactly two identities. Removing one lets you add it back.
-function createAccount(name) {
+// Only additional simulated readers can be renamed or removed.
+function createAccount(name, fixed) {
   const card = addCard(accounts, "#account");
   const input = card.querySelector(".name");
   input.value = name;
-  input.oninput = refreshOwners;
-  refreshOwners();
-}
-
-// Keep the same selected account even while its display name changes.
-function refreshOwners() {
-  addAccount.disabled = accounts.childElementCount >= 2;
-  addEndpoint.disabled = endpoints.childElementCount >= 24;
-  for (const select of endpoints.querySelectorAll("select")) {
-    const previous = select.selectedIndex;
-    select.replaceChildren();
-    for (const input of accounts.querySelectorAll(".name")) {
-      select.add(new Option(input.value, input.value));
-    }
-    if (previous >= 0 && previous < select.length) select.selectedIndex = previous;
+  input.readOnly = fixed;
+  card.querySelector("button").hidden = fixed;
+  if (lab.value === "orders") {
+    card.classList.add("simulated");
+    card.querySelector("input[type=password]").closest("label").remove();
   }
 }
 
-// Supply sensible defaults for the three seeded lab invoices.
+// In the orders demo the selected ID determines its owner.
+function updateCaseButton() {
+  addEndpoint.disabled = endpoints.childElementCount >= 24;
+  addEndpoint.textContent = endpoints.childElementCount ? "+ Add case" : "+ Add first case";
+}
+
+// A fixed path and explicit owners prevent unsupported free-text cases.
 function createEndpoint(id, owner, shared) {
   const card = addCard(endpoints, "#endpoint");
-  card.querySelector(".number").value = id;
+  const number = card.querySelector(".number");
+  const select = card.querySelector("select");
+  const orders = lab.value === "orders";
+  number.value = id;
   card.querySelector("input[type=checkbox]").checked = shared;
-  refreshOwners();
-  if (owner) card.querySelector("select").value = owner;
+  for (const name of orders ? orderOwners : ["alice", "bob"]) {
+    select.add(new Option(name, name));
+  }
+  select.value = owner;
+  if (orders) {
+    card.querySelector(".path").value = "/orders/{id}";
+    card.querySelector(".check").hidden = true;
+    select.disabled = true;
+    number.oninput = () => { select.value = orderOwners[number.valueAsNumber - 1]; };
+    number.oninput();
+  }
+  updateCaseButton();
+}
+
+// A change of lab clears previous credentials, results and permission.
+function chooseLab() {
+  const orders = lab.value === "orders";
+  accounts.replaceChildren();
+  endpoints.replaceChildren();
+  permission.checked = false;
+  updateButton();
+  error.textContent = "";
+  document.querySelector("#summary").textContent = "";
+  document.querySelector("#results").replaceChildren(empty.cloneNode(true));
+  addAccount.hidden = !orders;
+  document.querySelector(".hint").textContent = orders
+    ? "Three simulated owners. Add readers using unique letters and digits."
+    : "Two fixed accounts. Leave tokens blank to use the lab environment.";
+  for (const name of orders ? orderOwners : ["alice", "bob"]) createAccount(name, true);
+  createEndpoint(1, "alice", false);
+  createEndpoint(2, "bob", false);
+  createEndpoint(3, "alice", !orders);
+}
+
+// Order simulations never need a network destination or a bearer token.
+function ordersPayload() {
+  const readers = [];
+  const numbers = [];
+  for (const name of accounts.querySelectorAll(".name")) readers.push(name.value);
+  for (const id of endpoints.querySelectorAll(".number")) numbers.push(id.valueAsNumber);
+  return {demo: "orders", readers, numbers, permission: permission.checked};
 }
 
 // Collect only the fields needed by this one run.
 function payload() {
+  if (lab.value === "orders") return ordersPayload();
   const data = {
     base_url: document.querySelector("#url").value.trim(),
     permission: permission.checked, accounts: [], endpoints: []
@@ -99,7 +140,7 @@ function resultCard(row) {
   const card = document.createElement("details");
   const heading = document.createElement("summary");
   const label = row.result.replace("_", " ").toUpperCase();
-  heading.append(element("span", label, "badge " + row.result), element("code", row.path));
+  heading.append(element("span", label, "badge " + row.result), element("code", row.label || row.path));
   let reason = explanations[row.result];
   if (row.result === "pass" && row.other_response.status === 200) {
     reason = "Both accounts can read this public invoice as expected.";
@@ -112,23 +153,41 @@ function resultCard(row) {
   return card;
 }
 
-// Count only current results so an earlier run cannot affect the summary.
+// Each reader gets a separate expandable line under the same order.
+function orderCard(row) {
+  const card = element("section", "", "order-card");
+  card.append(element("code", row.path));
+  for (const pair of row.comparisons) {
+    card.append(resultCard({
+      ...pair, label: pair.owner + " vs " + pair.other,
+      owner_response: {status: pair.owner_status, body: pair.baseline},
+      other_response: {status: pair.status, body: pair.body}
+    }));
+  }
+  return card;
+}
+
+// Count comparisons, including every reader in a multi-user case.
 function display(rows) {
   const results = document.querySelector("#results");
   results.replaceChildren();
   const counts = {pass: 0, potential_idor: 0, inconclusive: 0};
+  let total = 0;
   for (const row of rows) {
-    counts[row.result]++;
-    results.append(resultCard(row));
+    const pairs = row.comparisons || [row];
+    for (const pair of pairs) counts[pair.result]++;
+    total += pairs.length;
+    results.append(row.comparisons ? orderCard(row) : resultCard(row));
   }
-  document.querySelector("#summary").textContent = rows.length + " total  ·  " +
+  document.querySelector("#summary").textContent = total + " comparisons  ·  " +
     counts.pass + " pass  ·  " + counts.potential_idor + " potential IDOR  ·  " +
     counts.inconclusive + " inconclusive";
 }
 
 // Prevent double submissions even if the permission checkbox changes mid-run.
 function updateButton() {
-  run.disabled = !permission.checked || run.getAttribute("aria-busy") === "true";
+  lab.disabled = run.getAttribute("aria-busy") === "true";
+  run.disabled = !permission.checked || lab.disabled;
 }
 
 // Only the same-origin backend handles lab requests. Never send tokens to the URL field.
@@ -156,13 +215,10 @@ async function submit(event) {
   }
 }
 
-addAccount.onclick = () => createAccount("");
-addEndpoint.onclick = () => createEndpoint(1, "", false);
+const empty = document.querySelector(".empty");
+addAccount.onclick = () => createAccount("", false);
+addEndpoint.onclick = () => createEndpoint(1, "alice", false);
 permission.onchange = updateButton;
+lab.onchange = chooseLab;
 document.querySelector("#form").onsubmit = submit;
-createAccount("alice");
-createAccount("bob");
-createEndpoint(1, "alice", false);
-createEndpoint(2, "bob", false);
-createEndpoint(3, "alice", true);
-updateButton();
+chooseLab();

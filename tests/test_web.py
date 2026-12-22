@@ -65,3 +65,31 @@ async def test_preview_redacts_escaped_tokens_before_truncating() -> None:
     assert isinstance(body, str)
     assert "[redacted]" in body
     assert len(body) == 1024
+
+
+@pytest.mark.parametrize(
+    "mode,expected", [("secure", "pass"), ("vulnerable", "potential_idor")]
+)
+async def test_orders_demo_groups_each_non_owner(
+    monkeypatch: pytest.MonkeyPatch, mode: str, expected: str
+) -> None:
+    """Select a lab mode and expected verdict. Return nothing or fail for incorrect grouping."""
+    # An extra reader gets a third comparison without replacing either seeded non-owner.
+    monkeypatch.setenv("LAB_MODE", mode)
+    data = {
+        "demo": "orders",
+        "permission": True,
+        "numbers": [2],
+        "readers": ["maya", "noah", "zoe", "sam"],
+    }
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+        response = await client.post("/api/run", json=data)
+        data["base_url"] = "https://example.org"
+        blocked = await client.post("/api/run", json=data)
+    assert blocked.status_code == 422
+    row = response.json()["results"][0]
+    assert row["path"] == "/orders/2"
+    assert [pair["other"] for pair in row["comparisons"]] == ["maya", "zoe", "sam"]
+    for pair in row["comparisons"]:
+        assert pair["result"] == expected

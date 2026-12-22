@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>idor-check · Invoice lab</title>
+  <title>idor-check · Access labs</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -18,24 +18,27 @@
 <form id="form" autocomplete="off">
 <header><div class="wrap bar">
  <strong><svg><use href="#shield"/></svg>idor-check</strong>
- <label class="target">Target base URL
- <input type="url" id="url" required value="http://127.0.0.1:8000" list="labs" spellcheck="false">
- </label>
- <datalist id="labs"><option value="http://127.0.0.1:8000"><option value="http://localhost:9000"><option value="http://lab.test"></datalist>
+ <label class="target">Lab
+ <select id="url">
+  <option value="http://127.0.0.1:8000">Invoices · 127.0.0.1:8000</option>
+  <option value="http://localhost:9000">Invoices · localhost:9000</option>
+  <option value="http://lab.test">Invoices · in memory</option>
+  <option value="orders">Orders · in memory</option>
+ </select></label>
 </div></header>
 <main class="wrap">
  <h1>Access check</h1>
- <p>Compare what an invoice owner and another account can read in the local lab.</p>
+ <p>Compare the owner’s access with each other account in the selected lab.</p>
  <div class="columns">
   <section>
    <div class="heading"><h2><svg><use href="#users"/></svg>Accounts</h2>
-    <button type="button" id="add-account">+ Add account</button></div>
+    <button type="button" id="add-account">+ Add reader</button></div>
    <div id="accounts"></div>
    <p class="hint">Leave tokens blank to use the lab environment.</p>
   </section>
   <section>
    <div class="heading"><h2><svg><use href="#route"/></svg>Endpoints</h2>
-    <button type="button" id="add-endpoint">+ Add endpoint</button></div>
+    <button type="button" id="add-endpoint">+ Add case</button></div>
    <div id="endpoints"></div>
   </section>
  </div>
@@ -60,7 +63,7 @@
 </template>
 <template id="endpoint">
  <div class="card endpoint">
-  <label>Path template<input class="path" value="/invoices/{id}" required spellcheck="false"></label>
+  <label>Path template<input readonly class="path" value="/invoices/{id}" required spellcheck="false"></label>
   <label>ID<input class="number" type="number" required min="1" max="3"></label>
   <label>Owner<select required></select></label>
   <label class="check"><input type="checkbox">Public</label>
