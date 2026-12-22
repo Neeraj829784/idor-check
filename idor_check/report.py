@@ -40,3 +40,27 @@ def write_report(rows: list[dict[str, str]]) -> None:
             f"{row['visibility']:<10}  {row['result']}"
         )
     print(f"Potential IDOR findings: {findings} (report.json)")
+
+
+def write_matrix_report(
+    summaries: list[dict[str, object]],
+    flat_rows: list[dict[str, str]],
+) -> None:
+    """Save and display grouped matrix summaries plus flat details."""
+    findings = sum(int(summary.get("potential_idor", 0)) for summary in summaries)
+    report = {"findings": findings, "summaries": summaries, "cases": flat_rows}
+    Path("report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    print("Path                Owner   Public  Total  Pass  Flagged  Inconclusive")
+    print("------------------  ------  ------  -----  ----  -------  ------------")
+    for summary in summaries:
+        print(
+            f"{summary['path']:<18}  "
+            f"{summary['owner']:<6}  "
+            f"{str(summary['is_public']):<6}  "
+            f"{summary['total']:<5}  "
+            f"{summary['pass']:<4}  "
+            f"{summary['potential_idor']:<7}  "
+            f"{summary['inconclusive']}"
+        )
+    print(f"Potential IDOR findings: {findings} (report.json)")

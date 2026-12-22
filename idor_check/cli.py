@@ -11,8 +11,9 @@ from idor_check.checker import check_case
 from idor_check.client import account_tokens
 from idor_check.config import Config, load_config
 from idor_check.discovery import discover_owned_ids
+from idor_check.matrix import RequestLimitReached, run_matrix
 from idor_check.openapi_import import load_cases_from_openapi
-from idor_check.report import result_row, write_report
+from idor_check.report import result_row, write_matrix_report, write_report
 from lab.settings import lab_mode
 
 # Avoid rich tracebacks that might expose local variables containing credentials.
@@ -43,20 +44,35 @@ async def run_cases(config: Config) -> list[dict[str, str]]:
 
 
 @app.command()
-def run(config: Path) -> None:
+def run(
+    config: Path,
+    matrix: bool = typer.Option(
+        False,
+        "--matrix",
+        help="Test every account against every resource it does not own.",
+    ),
+) -> None:
     """Read a YAML path and write results. Return nothing or raise typer.Exit on failure."""
     try:
         settings = load_config(config)
         mode = "local target"
         if settings.start_lab:
             mode = lab_mode()
-        rows = asyncio.run(run_cases(settings))
         typer.echo(f"IDOR check ({mode})")
-        write_report(rows)
+        if matrix:
+            summaries, rows = asyncio.run(run_matrix_check(settings))
+            write_matrix_report(summaries, rows)
+        else:
+            rows = asyncio.run(run_cases(settings))
+            write_report(rows)
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
     except KeyError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    except RequestLimitReached as error:
+        # Stopping is safer than silently truncating a security check.
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
     except OSError:
@@ -64,6 +80,14 @@ def run(config: Path) -> None:
             "Cannot write report.json. Check directory permissions and disk space.", err=True
         )
         raise typer.Exit(1) from None
+
+
+async def run_matrix_check(
+    config: Config,
+) -> tuple[list[dict[str, object]], list[dict[str, str]]]:
+    """Run a full matrix and return grouped summaries plus flat rows."""
+    tokens = account_tokens(config.accounts)
+    return await run_matrix(config, tokens)
 
 
 @app.command()

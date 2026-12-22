@@ -45,6 +45,9 @@ class Config(BaseModel):
     allowed_hosts: list[str] = Field(default=DEFAULT_ALLOWED_HOSTS.copy(), min_length=1)
     accounts: list[Account] = Field(min_length=2)
     cases: list[Case] = Field(min_length=1)
+    # Bound execution to prevent accidental flood against real targets.
+    max_requests: int = Field(default=200, ge=1)
+    requests_per_second: float = Field(default=2.0, ge=0.1)
 
     @field_validator("cases")
     @classmethod

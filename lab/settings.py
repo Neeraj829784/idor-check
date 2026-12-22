@@ -5,20 +5,23 @@ import os
 
 
 def lab_tokens() -> dict[str, str]:
-    """Read both lab tokens from the environment. Raise ValueError for unusable identities."""
-    alice = os.getenv("LAB_ALICE_TOKEN", "")
-    bob = os.getenv("LAB_BOB_TOKEN", "")
+    """Read lab tokens from the environment. Raise ValueError for unusable identities."""
+    # Accept alice and bob as the minimum demo pair, plus optional carol for matrix tests.
+    names = ["LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"]
+    if os.getenv("LAB_CAROL_TOKEN"):
+        names.append("LAB_CAROL_TOKEN")
+    tokens = {name[4:-6].lower(): os.getenv(name, "") for name in names}
     # Reject whitespace and control characters before putting a token in a header.
-    for token in (alice, bob):
+    for token in tokens.values():
         if not token or not token.isascii() or not token.isprintable() or " " in token:
             raise ValueError(
-                "Missing or invalid lab token. Set LAB_ALICE_TOKEN and LAB_BOB_TOKEN "
-                "to nonempty printable ASCII values without spaces."
+                "Missing or invalid lab token. Set LAB_ALICE_TOKEN, LAB_BOB_TOKEN "
+                "and LAB_CAROL_TOKEN to nonempty printable ASCII values without spaces."
             )
-    # Equal credentials would make the two requests look like the same user.
-    if alice == bob:
+    # Equal credentials would make two requests look like the same user.
+    if len(set(tokens.values())) != len(tokens):
         raise ValueError("Identical lab tokens. Give each lab user a different token.")
-    return {"alice": alice, "bob": bob}
+    return tokens
 
 
 def lab_mode() -> str:
