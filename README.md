@@ -121,6 +121,39 @@ idor-check run myapi.yaml
 
 Or use the web UI and enter the base URL, accounts, and cases directly.
 
+## Verified against a real vulnerable API
+
+This tool has been tested against [OWASP VAmPI](https://github.com/erev0s/VAmPI),
+a real intentionally vulnerable API, not the bundled `lab/` demos. VAmPI's
+`GET /books/v1/{book_title}` endpoint is documented as owner-only, but
+`idor-check` flagged it as `potential_idor`: account `bob` could read account
+`alice`'s private book and its `secret` field.
+
+```text
+/books/v1/alice_book  alice  bob  False  potential_idor
+```
+
+This confirms that the core detection logic generalizes beyond the project's
+own teaching labs.
+
+### Known limitations found during this test
+
+- **OpenAPI import** currently only recognizes path parameters named exactly
+  `id` or ending in `_id` (for example `{id}`, `{invoice_id}`). It did not
+  recognize VAmPI's `{book_title}` or `{username}` parameters, so it imported
+  zero candidates from VAmPI's spec. APIs that use other parameter naming must
+  currently be written by hand.
+- **Discovery** currently expects a list endpoint to return a plain JSON array of
+  objects. It failed on VAmPI because VAmPI wraps its list response as
+  `{"Books": [...]}` rather than a bare array. Discovery against APIs with a
+  wrapped list response currently requires manual case writing instead.
+- The **core detection engine** (the owner-vs-other comparison and decision
+  table) worked correctly and found the real vulnerability once cases were
+  written by hand, so these are gaps in the convenience layers, not the
+  underlying detection logic.
+
+See [`examples/README.md`](examples/README.md) for the full reproduction steps.
+
 ## Safety design
 
 - **GET only** – The checker never sends POST, PUT, PATCH, DELETE or any other

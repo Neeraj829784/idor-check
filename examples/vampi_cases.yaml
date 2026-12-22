@@ -1,0 +1,26 @@
+# VAmPI test configuration for idor-check.
+# This is the runnable final config. Accounts are created through VAmPI's own
+# signup/login endpoints using the usernames "alice" and "bob" so that the API's
+# "owner" field matches the configured account names. Tokens are loaded from the
+# environment.
+base_url: http://127.0.0.1:8081
+allowed_hosts:
+  - "127.0.0.1:8081"
+  - "127.0.0.1"
+  - "localhost"
+accounts:
+  - name: alice
+    token_env: VAMPI_TOKEN_ALICE
+  - name: bob
+    token_env: VAMPI_TOKEN_BOB
+cases:
+  # GET /books/v1/{book_title} is documented as owner-only, but VAmPI does not
+  # enforce ownership, so the secret leaks to the other account.
+  - path_template: /books/v1/{id}
+    resource_id: alice_book
+    owner: alice
+    is_public: false
+  - path_template: /books/v1/{id}
+    resource_id: bob_book
+    owner: bob
+    is_public: false
