@@ -1,1 +1,1 @@
-"""Compare owner and non-owner access in the bundled invoice lab."""
+"""Compare owner and non-owner access to configured resources."""

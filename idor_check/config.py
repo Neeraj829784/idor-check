@@ -1,36 +1,57 @@
-"""Validate the invoice cases before the checker reads any credentials."""
+"""Validate targets and cases before any credential is read or request is sent."""
 
 from pathlib import Path
-from typing import Literal
+from urllib.parse import urlparse
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
 MEMORY_URL = "http://lab.test"
-LOCAL_URL = "http://127.0.0.1:8000"
+DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 
-SECOND_URL = "http://localhost:9000"
-
-
-class InvoiceCase(BaseModel):
-    """Parse ID, owner and visibility into a case. Invalid fields raise ValidationError."""
+class Account(BaseModel):
+    """Parse an account name and its token source. Invalid fields raise ValidationError."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
-    invoice_id: int = Field(ge=1, le=3)
-    owner: Literal["alice", "bob"]
+    name: str = Field(pattern=r"^[A-Za-z0-9_]{1,32}$")
+    # Tokens can be supplied inline or read from the environment. In YAML the field is
+    # optional; the client falls back to token_env when token is blank or absent.
+    token: SecretStr = Field(default=SecretStr(""))
+    token_env: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class Case(BaseModel):
+    """Parse a resource case. Invalid fields raise ValidationError."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    path_template: str = Field(pattern=r"^/.*\{id\}")
+    resource_id: str = Field(pattern=r"^[^/]+$", max_length=128)
+    owner: str = Field(pattern=r"^[A-Za-z0-9_]{1,32}$")
     # Visibility comes from the intended policy. A buggy API could mislabel its own data.
-    public: bool
+    is_public: bool
 
 
 class Config(BaseModel):
-    """Parse the lab address and cases into settings. Invalid fields raise ValidationError."""
+    """Parse base URL, accounts and cases. Invalid fields raise ValidationError."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
     base_url: str
     start_lab: bool = False
-    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
-    cases: list[InvoiceCase] = Field(min_length=1)
+    allowed_hosts: list[str] = Field(default=DEFAULT_ALLOWED_HOSTS.copy(), min_length=1)
+    accounts: list[Account] = Field(min_length=2)
+    cases: list[Case] = Field(min_length=1)
+
+    @field_validator("base_url")
+    @classmethod
+    def _base_url_must_be_http(cls, value: str) -> str:
+        """Reject non-HTTP schemes. Return the value unchanged if valid."""
+        parsed = urlparse(value)
+        if parsed.scheme != "http":
+            raise ValueError("Only http:// base URLs are supported in this teaching tool.")
+        if not parsed.netloc:
+            raise ValueError("base_url must include a host, e.g. http://127.0.0.1:8000.")
+        return value
 
 
 def load_config(path: Path) -> Config:
@@ -48,9 +69,18 @@ def load_config(path: Path) -> Config:
     except ValidationError:
         # YAML might contain a pasted secret. Do not echo invalid input in an error message.
         raise ValueError(
-            "Invalid lab settings. Use base_url, a boolean start_lab and cases with "
-            "invoice_id (1–3), owner (alice or bob) and public (true or false). "
-            "Remove extra fields."
+            "Invalid lab settings. Use base_url, a boolean start_lab, allowed_hosts, "
+            "accounts with name and token or token_env, and cases with path_template "
+            "(containing {id}), resource_id, owner and is_public. Remove extra fields."
+        ) from None
+    except ValueError as exc:
+        # Surface explicit validation errors from the base_url validator without rewrapping.
+        if "Only http" in str(exc) or "base_url" in str(exc):
+            raise
+        raise ValueError(
+            "Invalid lab settings. Use base_url, a boolean start_lab, allowed_hosts, "
+            "accounts with name and token or token_env, and cases with path_template "
+            "(containing {id}), resource_id, owner and is_public. Remove extra fields."
         ) from None
 
     check_lab_address(config)
@@ -58,18 +88,10 @@ def load_config(path: Path) -> Config:
 
 
 def check_lab_address(config: Config) -> None:
-    """Check the address and startup choice. Return nothing or raise ValueError on mismatch."""
-    # Require an explicit opt-in. A typo must never silently switch the app being tested.
-    if config.start_lab and config.base_url != MEMORY_URL:
-        raise ValueError(f"Wrong in-memory URL. Use {MEMORY_URL} with start_lab: true.")
-    if config.start_lab:
-        return
-    if config.base_url not in (LOCAL_URL, SECOND_URL):
+    """Check that the configured host is in allowed_hosts. Raise ValueError if not."""
+    host = urlparse(config.base_url).netloc
+    # A port in the list narrows access; bare host names match any port on that host.
+    if host not in config.allowed_hosts and host.split(":")[0] not in config.allowed_hosts:
         raise ValueError(
-            f"Use {LOCAL_URL} or {SECOND_URL} for Uvicorn or start_lab: true with {MEMORY_URL}."
+            f"Host {host!r} is not in allowed_hosts. Add it to the config to authorize testing."
         )
-    # Only compare exact, known loopback addresses. A port in the list narrows access.
-    address = config.base_url.removeprefix("http://")
-    host = address.split(":")[0]
-    if address not in config.allowed_hosts and host not in config.allowed_hosts:
-        raise ValueError(f"Lab host blocked. Add {address} to allowed_hosts in the config.")

@@ -110,10 +110,10 @@ function payload() {
   }
   for (const card of endpoints.children) {
     data.endpoints.push({
-      path: card.querySelector(".path").value,
-      invoice_id: card.querySelector(".number").valueAsNumber,
+      path_template: card.querySelector(".path").value,
+      resource_id: String(card.querySelector(".number").valueAsNumber),
       owner: card.querySelector("select").value,
-      public: card.querySelector("input[type=checkbox]").checked
+      is_public: card.querySelector("input[type=checkbox]").checked
     });
   }
   return data;
@@ -143,7 +143,7 @@ function resultCard(row) {
   heading.append(element("span", label, "badge " + row.result), element("code", row.label || row.path));
   let reason = explanations[row.result];
   if (row.result === "pass" && row.other_response.status === 200) {
-    reason = "Both accounts can read this public invoice as expected.";
+    reason = "Both accounts can read this public resource as expected.";
   }
   heading.append(element("p", reason));
   const panels = element("div", "", "responses");

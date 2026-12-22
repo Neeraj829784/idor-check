@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Local invoice comparison form. Templates keep repeated controls accessible. -->
+<!-- Local resource comparison form. Templates keep repeated controls accessible. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>idor-check · Access labs</title>
+  <title>idor-check · Access check</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -18,7 +18,7 @@
 <form id="form" autocomplete="off">
 <header><div class="wrap bar">
  <strong><svg><use href="#shield"/></svg>idor-check</strong>
- <label class="target">Lab
+ <label class="target">Target
  <select id="url">
   <option value="http://127.0.0.1:8000">Invoices · 127.0.0.1:8000</option>
   <option value="http://localhost:9000">Invoices · localhost:9000</option>
@@ -28,7 +28,7 @@
 </div></header>
 <main class="wrap">
  <h1>Access check</h1>
- <p>Compare the owner’s access with each other account in the selected lab.</p>
+ <p>Compare the owner’s access with each other account on the selected target.</p>
  <div class="columns">
   <section>
    <div class="heading"><h2><svg><use href="#users"/></svg>Accounts</h2>

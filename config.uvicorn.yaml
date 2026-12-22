@@ -1,13 +1,22 @@
 # Use the separately running invoice lab on this computer.
 start_lab: false
 base_url: http://127.0.0.1:8000
+allowed_hosts: ["127.0.0.1", "localhost"]
+accounts:
+  - name: alice
+    token_env: LAB_ALICE_TOKEN
+  - name: bob
+    token_env: LAB_BOB_TOKEN
 cases:
-  - invoice_id: 1
+  - path_template: /invoices/{id}
+    resource_id: "1"
     owner: alice
-    public: false
-  - invoice_id: 2
+    is_public: false
+  - path_template: /invoices/{id}
+    resource_id: "2"
     owner: bob
-    public: false
-  - invoice_id: 3
+    is_public: false
+  - path_template: /invoices/{id}
+    resource_id: "3"
     owner: alice
-    public: true
+    is_public: true

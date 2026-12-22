@@ -11,6 +11,7 @@ def lab_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     # Random, disposable values keep real credentials out of test runs.
     monkeypatch.setenv("LAB_ALICE_TOKEN", secrets.token_hex())
     monkeypatch.setenv("LAB_BOB_TOKEN", secrets.token_hex())
+    monkeypatch.setenv("OTHER_TOKEN", secrets.token_hex())
     monkeypatch.delenv("LAB_MODE", raising=False)
 
 

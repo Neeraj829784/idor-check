@@ -1,4 +1,4 @@
-"""Connect the idor-check run command to the lab, checker and report."""
+"""Connect the idor-check run command to the checker, target and report."""
 
 import asyncio
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import typer
 
 from idor_check.checker import check_case
+from idor_check.client import account_tokens
 from idor_check.config import Config, load_config
 from idor_check.report import result_row, write_report
 from lab.settings import lab_mode
@@ -17,14 +18,21 @@ app = typer.Typer(pretty_exceptions_enable=False)
 # A callback keeps "run" as an explicit subcommand even with just one command.
 @app.callback()
 def main() -> None:
-    """Check access in the bundled lab. No arguments, return value or expected errors."""
+    """Check access for configured accounts and resources. No arguments or return value."""
 
 
 async def run_cases(config: Config) -> list[dict[str, str]]:
     """Return rows for the given config. Invalid lab settings raise ValueError."""
+    # Resolve tokens once so the checker can compare distinct accounts.
+    tokens = account_tokens(config.accounts)
     rows: list[dict[str, str]] = []
     for case in config.cases:
-        verdict = await check_case(config.base_url, case)
+        verdict = await check_case(
+            config.base_url,
+            case,
+            account_token_envs=tokens,
+            allowed_hosts=config.allowed_hosts,
+        )
         rows.append(result_row(case, verdict))
     return rows
 
@@ -34,14 +42,16 @@ def run(config: Path) -> None:
     """Read a YAML path and write results. Return nothing or raise typer.Exit on failure."""
     try:
         settings = load_config(config)
-        mode = "local Uvicorn"
+        mode = "local target"
         if settings.start_lab:
             mode = lab_mode()
-        # Only the server process knows its own LAB_MODE when using Uvicorn.
         rows = asyncio.run(run_cases(settings))
-        typer.echo(f"Invoice lab ({mode})")
+        typer.echo(f"IDOR check ({mode})")
         write_report(rows)
     except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    except KeyError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
     except OSError:

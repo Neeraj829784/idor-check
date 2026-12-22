@@ -1,12 +1,12 @@
 # idor-check
 
-A Python 3.12 exercise in checking whether one signed-in user can read another
-user's private invoice or order. This kind of access-control flaw is called an insecure
+A Python 3.12 tool for checking whether one signed-in user can read another
+user's private resource. This kind of access-control flaw is called an insecure
 direct object reference (IDOR) or broken object level authorization (BOLA).
 
-Two bundled FastAPI demos cover different ownership rules. The invoice lab
-uses two identities and a public control. The orders demo compares three
-owners and optional extra simulated readers.
+The checker is generic: you supply accounts, resource templates and owners.
+Two bundled FastAPI demos (invoices and orders) show how it works, but the
+core library accepts any `base_url`, `path_template` and account names.
 
 ## Invoice lab
 
@@ -133,23 +133,22 @@ Restart the UI with `LAB_MODE=secure` to switch modes.
 
 | Feature | Supported scope |
 | --- | --- |
-| GET paths | `/invoices/{id}` and `/orders/{id}`, with IDs 1, 2 and 3 |
-| Invoice accounts | Alice and Bob, using disposable lab tokens |
-| Order accounts | Three fixed owners plus extra simulated readers in the UI |
-| Network destinations | Verified invoice lab on the two listed loopback addresses, subject to `allowed_hosts` |
+| GET paths | Any `path_template` containing `{id}` |
+| Accounts | Two or more, with inline `token` or `token_env` |
+| Resources | Known IDs listed with their owner and intended visibility |
+| Bundled demos | `/invoices/{id}` (Alice/Bob) and `/orders/{id}` (Maya/Noah/Zoe) |
+| Network destinations | Any host in `allowed_hosts`; bundled labs verify proof challenge |
 | In-memory runs | Both demos, with no network target |
 | Web results | Up to 24 cases per run, grouped by case |
 
-Arbitrary hosts, custom path templates and external accounts are unsupported.
-Checks never send POST, PUT or DELETE to a target. There is no support for
-IDs in request bodies or automatic endpoint discovery. The browser sends
+Arbitrary hosts, custom path templates and external accounts are supported
+through YAML or the web UI. The tool never sends POST, PUT or DELETE to a
+target, never guesses IDs, and never enumerates endpoints. The browser sends
 its form to the local UI server by POST.
 
-Only test systems you own or have permission to test. The orders demo uses
-a simulated reader label for teaching and should stay in memory. Use only
-disposable credentials for invoices. Marking a private invoice public can
-hide a leak. JSON equality may miss partial disclosure. A pass applies only
-to the comparison shown.
+Only test systems you own or have permission to test. Use disposable credentials
+for both accounts. Marking a private resource public can hide a leak. JSON
+equality may miss partial disclosure. A pass applies only to the comparison shown.
 
 ## Development
 
@@ -162,12 +161,38 @@ unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
 
 Released under the [MIT License](LICENSE).
 
+## Checking your own API
+
+Copy `config.generic.yaml` and edit it for your target. Set `base_url` and
+`allowed_hosts`, add at least two accounts with `token` or `token_env`, and
+add one or more cases. Each case needs a `{id}` placeholder, a known
+`resource_id`, the owning account name and the intended `is_public` flag.
+
+```yaml
+start_lab: false
+base_url: http://127.0.0.1:8000
+allowed_hosts: ["127.0.0.1", "localhost"]
+accounts:
+  - name: alice
+    token_env: ALICE_API_TOKEN
+  - name: bob
+    token_env: BOB_API_TOKEN
+cases:
+  - path_template: /api/documents/{id}
+    resource_id: "42"
+    owner: alice
+    is_public: false
+```
+
+The checker never guesses IDs or discovers endpoints: every resource must be
+listed with its owner. For the bundled invoice lab, keep the existing cases
+and use `config.uvicorn.yaml` or `config.example.yaml`.
+
 ## Restricting the local invoice host
 
-Only test systems you own or have permission to test. Network mode supports
-the supplied invoice API only. For a second copy, start Uvicorn with
-`--host 127.0.0.1 --port 9000` and change the network settings in a copy of
-`config.uvicorn.yaml`. Keep the existing cases.
+Network mode supports any host listed in `allowed_hosts`. For a second copy
+of the invoice lab, start Uvicorn with `--host 127.0.0.1 --port 9000` and
+change the network settings in a copy of `config.uvicorn.yaml`.
 
 ```yaml
 start_lab: false
@@ -176,8 +201,8 @@ allowed_hosts: ["127.0.0.1:8000", "localhost:9000"]
 ```
 
 The default list contains `127.0.0.1` and `localhost`. You can narrow it by
-host and port. Adding a host cannot enable a third address or skip lab
-verification. The client pins localhost to IPv4 loopback and refuses redirects.
+host and port. Adding a host cannot skip verification of the bundled lab.
+The client pins `localhost` to IPv4 loopback and refuses redirects.
 
 ## Web UI
 

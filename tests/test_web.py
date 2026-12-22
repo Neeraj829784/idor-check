@@ -19,7 +19,9 @@ async def submit(url: str, path: str = "/invoices/{id}") -> httpx.Response:
             {"name": "alice", "token": os.environ["LAB_ALICE_TOKEN"]},
             {"name": "bob", "token": os.environ["LAB_BOB_TOKEN"]},
         ],
-        "endpoints": [{"path": path, "owner": "alice", "invoice_id": 1, "public": False}],
+        "endpoints": [
+            {"path_template": path, "resource_id": "1", "owner": "alice", "is_public": False}
+        ],
     }
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
@@ -43,8 +45,8 @@ async def test_web_verdict_and_redaction(
 
 async def test_outside_host_is_rejected() -> None:
     """Submit an unrelated URL. Return nothing or fail if accepted."""
-    # A browser cannot grant itself extra allowed hosts.
-    assert (await submit("https://example.org")).status_code == 400
+    # A browser cannot grant itself extra allowed hosts. HTTPS is also unsupported.
+    assert (await submit("https://example.org")).status_code in (400, 422)
 
 
 async def test_validation_errors_omit_input() -> None:

@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from idor_check import config
 from idor_check.cli import app
 
 
@@ -26,11 +25,13 @@ def local_lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]
         address = f"http://127.0.0.1:{listener.getsockname()[1]}"
         example = Path("config.uvicorn.yaml").read_text()
         path = tmp_path / "local.yaml"
-        path.write_text(example.replace(config.LOCAL_URL, address))
-        monkeypatch.setattr(config, "LOCAL_URL", address)
+        path.write_text(example.replace("http://127.0.0.1:8000", address))
         descriptor = listener.fileno()
         command = [sys.executable, "-m", "uvicorn", "lab.app:app", "--fd", str(descriptor)]
+        # The subprocess needs both lab tokens in its environment.
         monkeypatch.setenv("LAB_MODE", "vulnerable")
+        monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
+        monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
         with subprocess.Popen(command, pass_fds=(descriptor,)) as server:
             try:
                 monkeypatch.setenv("LAB_MODE", "secure")
@@ -48,7 +49,7 @@ def test_cli_checks_the_separately_running_lab(local_lab: Path) -> None:
     assert result.exit_code == 0, result.output
     report = Path("report.json").read_text()
     assert json.loads(report)["findings"] == 2
-    assert "local Uvicorn" in result.output
+    assert "local target" in result.output
     for name in ("LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"):
         assert os.environ[name] not in result.output + report
 
@@ -71,10 +72,10 @@ def test_allowed_localhost_alias_reaches_verified_lab(
 ) -> None:
     """Use the fixture and a second alias. Return nothing or fail if lab access is blocked."""
     # Route localhost to the disposable lab and restrict it to its assigned port.
-    alias = config.LOCAL_URL.replace("127.0.0.1", "localhost")
-    monkeypatch.setattr(config, "SECOND_URL", alias)
-    settings = local_lab.read_text().replace(config.LOCAL_URL, alias)
-    local_lab.write_text(settings + f"\nallowed_hosts: ['{alias[7:]}']\n")
+    uvicorn_url = "http://127.0.0.1:8000"
+    alias = "http://localhost:" + uvicorn_url.split(":")[-1]
+    settings = local_lab.read_text().replace(uvicorn_url, alias)
+    local_lab.write_text(settings + "\nallowed_hosts: ['127.0.0.1', 'localhost']\n")
     result = CliRunner().invoke(app, ["run", str(local_lab)])
     assert result.exit_code == 0
     assert "findings: 2" in result.output

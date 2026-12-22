@@ -6,6 +6,8 @@ from fastapi.responses import PlainTextResponse
 from lab.settings import lab_mode, lab_proof, lab_tokens
 
 app = FastAPI()
+
+
 invoices: dict[int, dict[str, str | int | bool]] = {
     1: {"owner": "alice", "amount": 42, "public": False},
     2: {"owner": "bob", "amount": 75, "public": False},

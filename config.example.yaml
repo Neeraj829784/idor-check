@@ -1,13 +1,22 @@
-# Explicitly load the in-memory lab for this run.
+# Explicitly load the in-memory invoice lab for this run.
 start_lab: true
 base_url: http://lab.test
+allowed_hosts: ["lab.test", "127.0.0.1", "localhost"]
+accounts:
+  - name: alice
+    token_env: LAB_ALICE_TOKEN
+  - name: bob
+    token_env: LAB_BOB_TOKEN
 cases:
-  - invoice_id: 1
+  - path_template: /invoices/{id}
+    resource_id: "1"
     owner: alice
-    public: false
-  - invoice_id: 2
+    is_public: false
+  - path_template: /invoices/{id}
+    resource_id: "2"
     owner: bob
-    public: false
-  - invoice_id: 3
+    is_public: false
+  - path_template: /invoices/{id}
+    resource_id: "3"
     owner: alice
-    public: true
+    is_public: true

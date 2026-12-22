@@ -9,37 +9,39 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from idor_check.checker import compare_invoice, other_user
-from idor_check.config import MEMORY_URL, Config, InvoiceCase, check_lab_address
+from idor_check.checker import compare_resource, other_user
+from idor_check.client import account_tokens
+from idor_check.config import MEMORY_URL, Account, Case, Config, check_lab_address
 from lab.orders import compare_order, owners
-from lab.settings import lab_tokens
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-app.state.allowed_hosts = ["127.0.0.1", "localhost"]
+# The web UI defaults permit the in-memory demo lab in addition to loopback.
+app.state.allowed_hosts = ["lab.test", "127.0.0.1", "localhost"]
 
 
-class Account(BaseModel):
-    """Parse a seeded name and optional token. Invalid input raises ValidationError."""
+class UIAccount(Account):
+    """Parse a browser account. Invalid input raises ValidationError."""
 
-    name: Literal["alice", "bob"]
-    token: SecretStr = SecretStr("")
+    # Pydantic v2 forbids subclass fields unless the parent allows arbitrary extras.
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class Endpoint(InvoiceCase):
+class Endpoint(Case):
     """Parse a lab case and its fixed path template. Bad fields raise ValidationError."""
 
-    path: Literal["/invoices/{id}"]
+    # The browser form uses a short key; alias it to the generic Case field.
+    pass
 
 
 class Run(BaseModel):
     """Validate a form submission into a run. Invalid fields raise ValidationError."""
 
     base_url: str
-    accounts: list[Account] = Field(min_length=2, max_length=2)
+    accounts: list[UIAccount] = Field(min_length=2, max_length=2)
     endpoints: list[Endpoint] = Field(min_length=1, max_length=24)
     permission: Literal[True]
 
@@ -83,24 +85,19 @@ async def invalid_form(request: Request, error: RequestValidationError) -> JSONR
     )
 
 
-def check_accounts(accounts: list[Account]) -> dict[str, str]:
-    """Return lab credentials after checking accounts. Raise ValueError on mismatch."""
+def check_accounts(accounts: list[UIAccount]) -> dict[str, str]:
+    """Return credentials after checking accounts. Raise ValueError for bad input."""
     if accounts[0].name == accounts[1].name:
-        raise ValueError("Duplicate account. Use alice and bob once each.")
-    tokens = lab_tokens()
-    for account in accounts:
-        # Blank means use the server's disposable lab credential. Never change process state.
-        supplied = account.token.get_secret_value()
-        if supplied and supplied != tokens[account.name]:
-            raise ValueError("Token mismatch. Use matching lab tokens or leave both blank.")
-    return tokens
+        raise ValueError("Duplicate account. Use two different account names.")
+    # account_tokens validates uniqueness and resolves token/token_env values.
+    return account_tokens(accounts)
 
 
 def preview(response: httpx.Response | None, tokens: dict[str, str]) -> dict[str, str | int]:
     """Return a bounded lab response preview or a skipped marker. No expected errors."""
     if response is None:
         return {"status": "Skipped", "body": "No valid owner baseline."}
-    # Only synthetic invoice bodies enter the UI. Headers can contain credentials.
+    # Only synthetic response bodies enter the UI. Headers can contain credentials.
     body = response.text
     try:
         body = json.dumps(response.json(), indent=2)
@@ -118,10 +115,15 @@ async def results(settings: Config, tokens: dict[str, str]) -> list[dict[str, ob
     """Build safe rows for checked settings and credentials. Lab failures raise ValueError."""
     rows = []
     for case in settings.cases:
-        verdict, owner, other = await compare_invoice(settings.base_url, case)
+        verdict, owner, other = await compare_resource(
+            settings.base_url,
+            case,
+            account_token_envs=tokens,
+            allowed_hosts=settings.allowed_hosts,
+        )
         rows.append(
             {
-                "path": f"/invoices/{case.invoice_id}",
+                "path": case.path_template.format(id=case.resource_id),
                 "result": verdict,
                 "owner": case.owner,
                 "other": other_user(case.owner),
@@ -141,11 +143,15 @@ async def run(form: Run | OrdersRun, request: Request) -> JSONResponse:
         raise HTTPException(403, "Open the UI from the printed local URL.")
     if isinstance(form, OrdersRun):
         return await order_results(form)
+    # Reject unsupported schemes before constructing a full Config. HTTPS is not allowed.
+    if not form.base_url.startswith("http://"):
+        raise HTTPException(400, "Only http:// targets are supported.")
     settings = Config(
         base_url=form.base_url,
         start_lab=form.base_url == MEMORY_URL,
         cases=form.endpoints,
         allowed_hosts=app.state.allowed_hosts,
+        accounts=form.accounts,
     )
     try:
         check_lab_address(settings)

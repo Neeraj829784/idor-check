@@ -1,9 +1,9 @@
-"""Compare two reads of a seeded lab invoice against its expected visibility."""
+"""Compare two reads of a resource against its expected visibility."""
 
 import httpx
 
-from idor_check.client import get_invoice
-from idor_check.config import InvoiceCase
+from idor_check.client import get_resource
+from idor_check.config import Case
 
 
 def other_user(owner: str) -> str:
@@ -13,35 +13,63 @@ def other_user(owner: str) -> str:
     return "alice"
 
 
-async def check_case(base_url: str, case: InvoiceCase) -> str:
-    """Return a verdict for a lab URL and case. Invalid credentials or URL raise ValueError."""
-    verdict, _, _ = await compare_invoice(base_url, case)
+async def check_case(
+    base_url: str,
+    case: Case,
+    account_token_envs: dict[str, str] | None = None,
+    allowed_hosts: list[str] | None = None,
+) -> str:
+    """Return a verdict for a URL and case. Invalid credentials or URL raise ValueError."""
+    verdict, _, _ = await compare_resource(base_url, case, account_token_envs, allowed_hosts)
     return verdict
 
 
-async def compare_invoice(
-    base_url: str, case: InvoiceCase
+async def compare_resource(
+    base_url: str,
+    case: Case,
+    account_token_envs: dict[str, str] | None = None,
+    allowed_hosts: list[str] | None = None,
 ) -> tuple[str, httpx.Response, httpx.Response | None]:
-    """Return verdict and both lab reads for a URL and case. Bad settings raise ValueError."""
-    # Without a valid owner baseline, a missing invoice could look like proper protection.
-    owner_response = await get_invoice(base_url, case.invoice_id, case.owner)
+    """Return verdict and both reads for a URL and case. Bad settings raise ValueError."""
+    token_envs = account_token_envs or {}
+    # Without a valid owner baseline, a missing resource could look like proper protection.
+    owner_response = await get_resource(
+        base_url,
+        case.path_template,
+        case.resource_id,
+        case.owner,
+        account_token=token_envs.get(case.owner),
+        verify_lab=True,
+        allowed_hosts=allowed_hosts,
+        account_token_envs=token_envs,
+    )
     if not owner_response.is_success:
         return "inconclusive", owner_response, None
-    invoice = owner_response.json()
-    # A wrong owner in YAML can still read the invoice when the lab is vulnerable.
-    if invoice["owner"] != case.owner:
+    resource = owner_response.json()
+    # A wrong owner in config can still read the resource when the target is vulnerable.
+    if resource.get("owner") != case.owner:
         return "inconclusive", owner_response, None
 
-    other_response = await get_invoice(base_url, case.invoice_id, other_user(case.owner))
+    other = other_user(case.owner)
+    other_response = await get_resource(
+        base_url,
+        case.path_template,
+        case.resource_id,
+        other,
+        account_token=token_envs.get(other),
+        verify_lab=True,
+        allowed_hosts=allowed_hosts,
+        account_token_envs=token_envs,
+    )
     # Some apps hide a private resource behind a 404. The baseline proved it exists.
     if other_response.status_code in (401, 403, 404):
         return "pass", owner_response, other_response
     if not other_response.is_success:
         return "inconclusive", owner_response, other_response
     # Public sharing is intentional, even when the users see identical data.
-    if case.public:
+    if case.is_public:
         return "pass", owner_response, other_response
-    # A successful status alone could represent a different or filtered invoice.
-    if other_response.json() == invoice:
+    # A successful status alone could represent a different or filtered resource.
+    if other_response.json() == resource:
         return "potential_idor", owner_response, other_response
     return "inconclusive", owner_response, other_response

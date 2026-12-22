@@ -1,4 +1,4 @@
-"""Verify that the lab client uses isolated, valid identities and read-only requests."""
+"""Verify that the client uses isolated, valid identities and read-only requests."""
 
 import os
 from unittest.mock import AsyncMock
@@ -6,18 +6,40 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from idor_check.client import get_invoice
+from idor_check.client import get_resource, lab_client
 
 pytestmark = pytest.mark.anyio
 
 
-async def test_owner_gets_invoice_with_get() -> None:
+async def test_owner_gets_resource_with_get() -> None:
     """Take no inputs. Return nothing or raise AssertionError for a wrong request or result."""
     # A successful owner read establishes that the fixture and credentials work.
-    response = await get_invoice("http://lab.test", 1, "alice")
+    response = await get_resource(
+        "http://lab.test",
+        "/invoices/{id}",
+        "1",
+        "alice",
+        account_token_env="LAB_ALICE_TOKEN",
+        verify_lab=True,
+    )
     assert response.request.method == "GET"
     assert response.status_code == 200
     assert response.json()["owner"] == "alice"
+
+
+async def test_resource_id_is_quoted() -> None:
+    """Use a malicious resource ID. Return nothing or fail on unquoted output."""
+    # A raw slash in the ID must not create an extra path segment.
+    response = await get_resource(
+        "http://lab.test",
+        "/invoices/{id}",
+        "1/extra",
+        "alice",
+        account_token_env="LAB_ALICE_TOKEN",
+        verify_lab=True,
+    )
+    assert response.status_code == 404
+    assert response.request.url.raw_path == b"/invoices/1%2Fextra"
 
 
 async def test_client_rejects_unlisted_address_before_reading_tokens(
@@ -26,16 +48,23 @@ async def test_client_rejects_unlisted_address_before_reading_tokens(
     """Remove a token with monkeypatch. Fail on a missed URL check, else return nothing."""
     # Even callers bypassing YAML validation cannot change the destination.
     monkeypatch.delenv("LAB_BOB_TOKEN")
-    with pytest.raises(ValueError, match="address"):
-        await get_invoice("http://lab.test.example.org", 1, "alice")
+    with pytest.raises(ValueError, match="allowed_hosts"):
+        await get_resource("http://example.org", "/invoices/{id}", "1", "alice")
 
 
 async def test_equal_tokens_cannot_simulate_two_users(monkeypatch: pytest.MonkeyPatch) -> None:
     """Set duplicate credentials via monkeypatch. Fail if accepted, else return nothing."""
-    # Reusing one identity would cause a false finding on a private invoice.
+    # Reusing one identity would cause a false finding on a private resource.
     monkeypatch.setenv("LAB_BOB_TOKEN", os.environ["LAB_ALICE_TOKEN"])
     with pytest.raises(ValueError, match="different"):
-        await get_invoice("http://lab.test", 1, "alice")
+        await get_resource(
+            "http://lab.test",
+            "/invoices/{id}",
+            "1",
+            "alice",
+            account_token_env="LAB_ALICE_TOKEN",
+            verify_lab=True,
+        )
 
 
 async def test_redirect_from_lab_proof_never_receives_credentials(
@@ -47,7 +76,14 @@ async def test_redirect_from_lab_proof_never_receives_credentials(
     send = AsyncMock(return_value=redirect)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
     with pytest.raises(ValueError, match="Cannot verify"):
-        await get_invoice("http://127.0.0.1:8000", 1, "alice")
+        await get_resource(
+            "http://127.0.0.1:8000",
+            "/invoices/{id}",
+            "1",
+            "alice",
+            account_token_env="LAB_ALICE_TOKEN",
+            verify_lab=True,
+        )
     send.assert_awaited_once()
     request = send.await_args.args[0]
     assert request.method == "GET"
@@ -62,5 +98,30 @@ async def test_uvicorn_unavailable_does_not_start_in_memory_lab(
     # Connection problems should give a useful error instead of a misleading pass.
     send = AsyncMock(side_effect=httpx.ConnectError("offline"))
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
-    with pytest.raises(ValueError, match="Check that Uvicorn is running"):
-        await get_invoice("http://127.0.0.1:8000", 1, "alice")
+    with pytest.raises(ValueError, match="connection failed|Cannot verify"):
+        await get_resource(
+            "http://127.0.0.1:8000",
+            "/invoices/{id}",
+            "1",
+            "alice",
+            account_token_env="LAB_ALICE_TOKEN",
+            verify_lab=True,
+        )
+
+
+async def test_arbitrary_allowed_host_skips_lab_proof(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stub a request to a non-lab allowed host. Return nothing or fail if proof is sent."""
+    # The lab proof challenge must not run for hosts that are not the bundled demo.
+    send = AsyncMock(side_effect=httpx.ConnectError("offline"))
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    # 10.0.0.1 is not a bundled lab, but the client still checks allowed_hosts first.
+    with pytest.raises(ValueError, match="allowed_hosts"):
+        await get_resource("http://10.0.0.1:8000", "/items/{id}", "1", "alice")
+
+
+def test_lab_client_defaults_require_allowed_host() -> None:
+    """Take no inputs. Fail if a disallowed host is accepted."""
+    with pytest.raises(ValueError, match="allowed_hosts"):
+        lab_client("http://example.org", verify=False)

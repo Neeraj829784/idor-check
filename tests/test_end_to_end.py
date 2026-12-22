@@ -15,7 +15,7 @@ import pytest
         ("vulnerable", ["potential_idor", "potential_idor", "pass"], 2),
     ],
 )
-def test_installed_command_reports_only_exposed_private_invoices(
+def test_installed_command_reports_only_exposed_private_resources(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     mode: str,
@@ -31,7 +31,7 @@ def test_installed_command_reports_only_exposed_private_invoices(
         [command, "run", config], cwd=tmp_path, capture_output=True, text=True, timeout=15
     )
     assert result.returncode == 0, result.stderr
-    assert f"Invoice lab ({mode})" in result.stdout
+    assert f"IDOR check ({mode})" in result.stdout
     assert result.stdout.count("potential_idor") == findings
     report = json.loads((tmp_path / "report.json").read_text())
     assert report["findings"] == findings

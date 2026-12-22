@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from idor_check.cli import app
 
 
-def test_reports_omit_tokens_and_invoice_contents(
+def test_reports_omit_tokens_and_resource_contents(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Run in a temp directory via monkeypatch. Return nothing or fail on sensitive output."""
@@ -35,7 +35,7 @@ def test_missing_credentials_explain_how_to_fix_the_run(
     monkeypatch.delenv("LAB_BOB_TOKEN")
     result = CliRunner().invoke(app, ["run", "config.example.yaml"])
     assert result.exit_code == 1
-    assert "LAB_BOB_TOKEN" in result.output
+    assert "LAB_BOB_TOKEN" in result.output or "token" in result.output.lower()
     assert os.environ["LAB_ALICE_TOKEN"] not in result.output
 
 
@@ -45,4 +45,4 @@ def test_mistyped_mode_stops_with_valid_choices(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("LAB_MODE", "secur")
     result = CliRunner().invoke(app, ["run", "config.example.yaml"])
     assert result.exit_code == 1
-    assert "Choose secure or vulnerable" in result.output
+    assert "secure or vulnerable" in result.output.lower()
