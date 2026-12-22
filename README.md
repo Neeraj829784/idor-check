@@ -1,0 +1,94 @@
+# idor-check
+
+A Python 3.12 exercise in checking whether one signed-in user can read another
+user's private invoice. This kind of access-control flaw is called an insecure
+direct object reference (IDOR) or broken object level authorization (BOLA).
+
+The CLI runs a tiny FastAPI app in memory. HTTPX sends GET requests directly
+to that app. The only allowed address is `http://lab.test`, a name used
+inside the process. The checker has no network target option.
+
+## Run both modes
+
+From Bash with Python 3.12 installed, clone the repo and install the project.
+
+```bash
+git clone https://github.com/Neeraj829784/idor-check.git
+cd idor-check
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+cp config.example.yaml config.yaml
+```
+
+Generate disposable credentials for the two fake users in the current shell.
+Keep shell tracing off so the values stay out of terminal logs.
+
+```bash
+set +x
+export LAB_ALICE_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+export LAB_BOB_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+LAB_MODE=secure idor-check run config.yaml
+LAB_MODE=vulnerable idor-check run config.yaml
+```
+
+Each command starts its own lab, prints a table and replaces `report.json`
+in the current directory. The report includes a finding count and one result
+per case. It omits headers, tokens and invoice contents. A completed check
+exits with code 0 even when it finds a problem. Review each verdict, since
+zero findings can include inconclusive cases.
+
+| Invoice | Owner | Other user | Secure (default) | Vulnerable |
+| --- | --- | --- | --- | --- |
+| 1, private | alice | bob | pass | potential_idor |
+| 2, private | bob | alice | pass | potential_idor |
+| 3, public | alice | bob | pass | pass |
+
+The public invoice is readable by both signed-in users. It checks that the
+tool can distinguish intentional sharing from an exposed private invoice.
+
+## Decision table
+
+The checker requests the invoice as its owner first. If the baseline fails
+or the returned owner differs from the configured owner, it skips the second
+request. Success means an HTTP 2xx response.
+
+| Owner | Other user | Expected visibility and data | Result |
+| --- | --- | --- | --- |
+| Failed or wrong owner | Skipped | Any | inconclusive |
+| Succeeded | 401, 403 or 404 | Any | pass |
+| Succeeded | Succeeded | Public, including identical data | pass |
+| Succeeded | Succeeded | Private, equal parsed JSON | potential_idor |
+| Succeeded | Succeeded | Private, different JSON | inconclusive |
+| Succeeded | Any other status | Any | inconclusive |
+
+## Explore the lab
+
+To view the fake API separately, run this in the same shell with the lab
+credentials set. Open [the local API docs](http://127.0.0.1:8000/docs) and
+stop the server with Ctrl+C. The CLI always uses its own in-memory instance.
+
+```bash
+LAB_MODE=secure python -m uvicorn lab.app:app --host 127.0.0.1 --port 8000
+```
+
+## Limits and responsible use
+
+- The lab covers three seeded invoices, two identities and read access only.
+- Keep `owner` and `public` aligned with the intended policy. Marking a private
+  invoice public can hide a leak.
+- JSON equality can miss partial disclosure. A denial can also mean an expired
+  login or a missing resource. A pass applies only to that case.
+- Use disposable lab credentials. Only test apps you own or have explicit
+  permission to test.
+
+## Development
+
+```bash
+pytest -q
+ruff check .
+ruff format --check .
+unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
+```
+
+Released under the [MIT License](LICENSE).

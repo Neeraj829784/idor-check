@@ -15,3 +15,4 @@ htmlcov/
 build/
 dist/
 report.json
+config.yaml
