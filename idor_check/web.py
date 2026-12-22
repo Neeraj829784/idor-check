@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from idor_check.checker import compare_resource, other_user
+from idor_check.checker import compare_resource
 from idor_check.client import account_tokens
 from idor_check.config import MEMORY_URL, Account, Case, Config, check_lab_address
 from lab.orders import compare_order, owners
@@ -31,7 +31,8 @@ class UIAccount(Account):
 
 
 class Endpoint(Case):
-    """Parse a lab case and its fixed path template. Bad fields raise ValidationError."""
+    """Parse an endpoint case with an editable path template. Bad fields raise
+    ValidationError."""
 
     # The browser form uses a short key; alias it to the generic Case field.
     pass
@@ -41,7 +42,7 @@ class Run(BaseModel):
     """Validate a form submission into a run. Invalid fields raise ValidationError."""
 
     base_url: str
-    accounts: list[UIAccount] = Field(min_length=2, max_length=2)
+    accounts: list[UIAccount] = Field(min_length=2)
     endpoints: list[Endpoint] = Field(min_length=1, max_length=24)
     permission: Literal[True]
 
@@ -87,8 +88,9 @@ async def invalid_form(request: Request, error: RequestValidationError) -> JSONR
 
 def check_accounts(accounts: list[UIAccount]) -> dict[str, str]:
     """Return credentials after checking accounts. Raise ValueError for bad input."""
-    if accounts[0].name == accounts[1].name:
-        raise ValueError("Duplicate account. Use two different account names.")
+    names = [account.name for account in accounts]
+    if len(names) != len(set(names)):
+        raise ValueError("Duplicate account. Use different account names.")
     # account_tokens validates uniqueness and resolves token/token_env values.
     return account_tokens(accounts)
 
@@ -115,23 +117,28 @@ async def results(settings: Config, tokens: dict[str, str]) -> list[dict[str, ob
     """Build safe rows for checked settings and credentials. Lab failures raise ValueError."""
     rows = []
     for case in settings.cases:
-        verdict, owner, other = await compare_resource(
-            settings.base_url,
-            case,
-            account_token_envs=tokens,
-            allowed_hosts=settings.allowed_hosts,
-            verify_lab=settings.start_lab,
-        )
-        rows.append(
-            {
-                "path": case.path_template.format(id=case.resource_id),
-                "result": verdict,
-                "owner": case.owner,
-                "other": other_user(case.owner),
-                "owner_response": preview(owner, tokens),
-                "other_response": preview(other, tokens),
-            }
-        )
+        # Compare the owner with every other supplied account, one row per pair.
+        for other in sorted(tokens):
+            if other == case.owner:
+                continue
+            verdict, owner, other_response = await compare_resource(
+                settings.base_url,
+                case,
+                account_token_envs=tokens,
+                allowed_hosts=settings.allowed_hosts,
+                verify_lab=settings.start_lab,
+                other=other,
+            )
+            rows.append(
+                {
+                    "path": case.path_template.format(id=case.resource_id),
+                    "result": verdict,
+                    "owner": case.owner,
+                    "other": other,
+                    "owner_response": preview(owner, tokens),
+                    "other_response": preview(other_response, tokens),
+                }
+            )
     return rows
 
 

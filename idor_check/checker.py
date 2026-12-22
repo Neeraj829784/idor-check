@@ -33,6 +33,7 @@ async def compare_resource(
     account_token_envs: dict[str, str] | None = None,
     allowed_hosts: list[str] | None = None,
     verify_lab: bool = False,
+    other: str | None = None,
 ) -> tuple[str, httpx.Response, httpx.Response | None]:
     """Return verdict and both reads for a URL and case. Bad settings raise ValueError."""
     token_envs = account_token_envs or {}
@@ -54,13 +55,14 @@ async def compare_resource(
     if resource.get("owner") != case.owner:
         return "inconclusive", owner_response, None
 
-    other = other_user(case.owner)
+    # When the caller supplies several accounts, compare the owner with each one explicitly.
+    other_name = other if other is not None else other_user(case.owner)
     other_response = await get_resource(
         base_url,
         case.path_template,
         case.resource_id,
-        other,
-        account_token=token_envs.get(other),
+        other_name,
+        account_token=token_envs.get(other_name),
         verify_lab=verify_lab,
         allowed_hosts=allowed_hosts,
         account_token_envs=token_envs,
