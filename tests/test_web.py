@@ -1,13 +1,78 @@
-"""Exercise the browser API using seeded identities and synthetic invoices."""
+"""Exercise the browser API using seeded identities and synthetic resources."""
 
 import os
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
 
 import httpx
 import pytest
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import RedirectResponse
 
 from idor_check.web import app, preview
 
 pytestmark = pytest.mark.anyio
+
+
+# A tiny third-party API used only by the multi-account test below.
+notes_app = FastAPI()
+notes = {
+    "1": {"owner": "carol", "content": "Carol's note"},
+    "2": {"owner": "dave", "content": "Dave's note"},
+    "3": {"owner": "erin", "content": "Erin's note"},
+}
+note_tokens = {"carol": "carol-token", "dave": "dave-token", "erin": "erin-token"}
+
+
+@notes_app.get("/notes/{note_id}")
+def read_note(note_id: str, authorization: str = Header("")) -> dict:
+    """Return a note if the caller is authorized and the mode allows it."""
+    token = authorization.removeprefix("Bearer ")
+    user = next((name for name, expected in note_tokens.items() if token == expected), None)
+    if user is None:
+        raise HTTPException(401, "Unknown user.")
+    if note_id not in notes:
+        raise HTTPException(404, "Unknown note.")
+    note = notes[note_id]
+    if os.environ.get("TEST_MODE") == "secure" and note["owner"] != user:
+        raise HTTPException(403, "Private note.")
+    return note
+
+
+@notes_app.get("/redirect/{note_id}")
+def redirect_note(note_id: str) -> RedirectResponse:
+    """Redirect to an unlisted external host so the client must refuse to follow."""
+    return RedirectResponse(url=f"http://example.org/external/{note_id}", status_code=302)
+
+
+@pytest.fixture(params=["secure", "vulnerable"])
+def notes_url(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[str]:
+    """Start the notes app on a free loopback port and yield its base URL."""
+    monkeypatch.setenv("TEST_MODE", request.param)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        address = f"http://127.0.0.1:{port}"
+        descriptor = listener.fileno()
+        command = [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "tests.test_web:notes_app",
+            "--fd",
+            str(descriptor),
+        ]
+        with subprocess.Popen(command, pass_fds=(descriptor,)) as server:
+            time.sleep(0.3)
+            try:
+                yield address
+            finally:
+                server.terminate()
+                server.wait(timeout=10)
 
 
 async def submit(url: str, path: str = "/invoices/{id}") -> httpx.Response:
@@ -95,3 +160,53 @@ async def test_orders_demo_groups_each_non_owner(
     assert [pair["other"] for pair in row["comparisons"]] == ["maya", "zoe", "sam"]
     for pair in row["comparisons"]:
         assert pair["result"] == expected
+
+
+async def submit_generic(base_url: str, path: str, accounts: list[dict]) -> httpx.Response:
+    """Submit a generic multi-account payload. Return the HTTP response or raise HTTPError."""
+    data = {
+        "permission": True,
+        "base_url": base_url,
+        "accounts": accounts,
+        "endpoints": [
+            {"path_template": path, "resource_id": "1", "owner": "carol", "is_public": False}
+        ],
+    }
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+        return await client.post("/api/run", json=data)
+
+
+async def test_generic_three_account_api_flags_idor_and_stays_clean(notes_url: str) -> None:
+    """Run against the notes app in its current mode. Return nothing or fail on bad verdicts."""
+    # The fixture parameter supplies either secure or vulnerable mode via TEST_MODE.
+    accounts = [
+        {"name": "carol", "token": "carol-token"},
+        {"name": "dave", "token": "dave-token"},
+        {"name": "erin", "token": "erin-token"},
+    ]
+    response = await submit_generic(notes_url, "/notes/{id}", accounts)
+    assert response.status_code == 200, response.text
+    results = response.json()["results"]
+    assert len(results) == 2
+    mode = os.environ.get("TEST_MODE", "secure")
+    expected = "potential_idor" if mode == "vulnerable" else "pass"
+    for row in results:
+        assert row["result"] == expected
+        assert row["other"] in ("dave", "erin")
+        assert row["owner_response"]["status"] == 200
+
+
+async def test_redirect_to_unlisted_host_is_blocked(notes_url: str) -> None:
+    """Ask the notes app to redirect externally. Return nothing if the redirect
+    is not followed."""
+    # The client refuses to follow redirects, so the owner baseline stays a 302.
+    accounts = [
+        {"name": "carol", "token": "carol-token"},
+        {"name": "dave", "token": "dave-token"},
+    ]
+    response = await submit_generic(notes_url, "/redirect/{id}", accounts)
+    assert response.status_code == 200, response.text
+    for row in response.json()["results"]:
+        assert row["result"] == "inconclusive"
+        assert row["owner_response"]["status"] == 302
