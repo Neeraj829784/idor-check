@@ -1,0 +1,25 @@
+openapi: 3.0.0
+info:
+  title: Sample API
+  version: 1.0.0
+paths:
+  /users/{userId}/invoices/{invoice_id}:
+    get:
+      summary: User invoice
+    post:
+      summary: Create invoice
+  /orders/{orderId}:
+    get:
+      summary: Order details
+  /products:
+    get:
+      summary: Product list
+  /products/{sku}:
+    get:
+      summary: Product by SKU
+  /public/status:
+    get:
+      summary: Health check
+  /accounts/{id}/settings:
+    get:
+      summary: Account settings

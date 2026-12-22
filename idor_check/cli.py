@@ -4,10 +4,12 @@ import asyncio
 from pathlib import Path
 
 import typer
+import yaml
 
 from idor_check.checker import check_case
 from idor_check.client import account_tokens
 from idor_check.config import Config, load_config
+from idor_check.openapi_import import load_cases_from_openapi
 from idor_check.report import result_row, write_report
 from lab.settings import lab_mode
 
@@ -96,3 +98,44 @@ def orders_demo() -> None:
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
+
+
+@app.command("import-openapi")
+def import_openapi(
+    spec: Path,
+    out: Path = typer.Option(..., "--out", help="YAML file to write the cases section to."),
+) -> None:
+    """Read an OpenAPI spec and write a skeleton cases section for human editing.
+
+    The import step only discovers candidate paths; it does not know who owns
+    each resource, so owner, resource_id and is_public must still be filled in.
+    """
+    try:
+        candidates = load_cases_from_openapi(spec)
+    except (OSError, UnicodeError):
+        typer.echo(f"Cannot read spec file {spec}.", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+
+    cases = [
+        {
+            "path_template": item["path_template"],
+            "resource_id": "FILL_IN",
+            "owner": "FILL_IN",
+            "is_public": False,
+        }
+        for item in candidates
+    ]
+    try:
+        # Safe dumping prevents YAML tags; anchor/alias duplicates are disabled
+        # so the output is easy for a human to read and edit.
+        out.write_text(
+            yaml.safe_dump({"cases": cases}, default_flow_style=False, sort_keys=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        typer.echo(f"Cannot write output file {out}.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"Imported {len(cases)} candidate path(s) to {out}")
