@@ -14,6 +14,7 @@ from lab.app import lab_mode
 app = typer.Typer(pretty_exceptions_enable=False)
 
 
+# A callback keeps "run" as an explicit subcommand even with just one command.
 @app.callback()
 def main() -> None:
     """Check access in the bundled lab. No arguments, return value or expected errors."""
@@ -21,7 +22,7 @@ def main() -> None:
 
 async def run_cases(config: Config) -> list[dict[str, str]]:
     """Return rows for the given config. Invalid lab settings raise ValueError."""
-    rows = []
+    rows: list[dict[str, str]] = []
     for case in config.cases:
         verdict = await check_case(config.base_url, case)
         rows.append(result_row(case, verdict))
@@ -34,6 +35,7 @@ def run(config: Path) -> None:
     try:
         settings = load_config(config)
         mode = lab_mode()
+        # HTTPX talks to the async app in memory. Start its event loop once per run.
         rows = asyncio.run(run_cases(settings))
         typer.echo(f"Invoice lab ({mode})")
         write_report(rows)

@@ -18,10 +18,12 @@ async def check_case(base_url: str, case: InvoiceCase) -> str:
     if not owner_response.is_success:
         return "inconclusive"
     invoice = owner_response.json()
+    # A wrong owner in YAML can still read the invoice when the lab is vulnerable.
     if invoice["owner"] != case.owner:
         return "inconclusive"
 
     other_response = await get_invoice(base_url, case.invoice_id, other_user(case.owner))
+    # Some apps hide a private resource behind a 404. The baseline proved it exists.
     if other_response.status_code in (401, 403, 404):
         return "pass"
     if not other_response.is_success:

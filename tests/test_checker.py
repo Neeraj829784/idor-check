@@ -52,3 +52,11 @@ async def test_denials_pass_but_errors_and_different_data_are_inconclusive(
     responses = [httpx.Response(200, json=invoice), httpx.Response(status, json={"amount": 0})]
     monkeypatch.setattr(checker, "get_invoice", AsyncMock(side_effect=responses))
     assert await checker.check_case("http://lab.test", private_case) == expected
+
+
+async def test_wrong_owner_cannot_establish_a_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set the mode via monkeypatch. Return nothing or fail on a misleading verdict."""
+    # Bob can read invoice 1 here, but his response is not a valid owner baseline.
+    monkeypatch.setenv("LAB_MODE", "vulnerable")
+    wrong_owner = InvoiceCase(invoice_id=1, owner="bob", public=False)
+    assert await checker.check_case("http://lab.test", wrong_owner) == "inconclusive"

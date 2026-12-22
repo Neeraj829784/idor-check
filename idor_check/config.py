@@ -36,7 +36,7 @@ def load_config(path: Path) -> Config:
         raise ValueError("Unreadable config. Check path, permissions and UTF-8.") from None
     except yaml.YAMLError:
         raise ValueError(
-            "Invalid YAML. Check the indentation in config.example.yaml."
+            "Invalid YAML. Check syntax and indentation against config.example.yaml."
         ) from None
     except ValidationError:
         # YAML might contain a pasted secret. Do not echo invalid input in an error message.

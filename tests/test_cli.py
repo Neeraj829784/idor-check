@@ -37,3 +37,12 @@ def test_missing_credentials_explain_how_to_fix_the_run(
     assert result.exit_code == 1
     assert "LAB_BOB_TOKEN" in result.output
     assert os.environ["LAB_ALICE_TOKEN"] not in result.output
+
+
+def test_mistyped_mode_stops_with_valid_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set a typo via monkeypatch. Return nothing or fail if the CLI accepts it."""
+    # A typo must never silently change which access policy we exercise.
+    monkeypatch.setenv("LAB_MODE", "secur")
+    result = CliRunner().invoke(app, ["run", "config.example.yaml"])
+    assert result.exit_code == 1
+    assert "Choose secure or vulnerable" in result.output
