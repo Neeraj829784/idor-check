@@ -1,10 +1,16 @@
 # idor-check
 
 A Python 3.12 exercise in checking whether one signed-in user can read another
-user's private invoice. This kind of access-control flaw is called an insecure
+user's private invoice or order. This kind of access-control flaw is called an insecure
 direct object reference (IDOR) or broken object level authorization (BOLA).
 
-The checker supports two ways to run the same FastAPI invoice lab. It sends
+Two bundled FastAPI demos cover different ownership rules. The invoice lab
+uses two identities and a public control. The orders demo compares three
+owners and optional extra simulated readers.
+
+## Invoice lab
+
+The checker supports two ways to run the FastAPI invoice lab. It sends
 GET requests only and accepts exactly the following addresses.
 
 | Config | `base_url` | `start_lab` | What runs |
@@ -18,7 +24,7 @@ Omitting `start_lab` means `false`. **Upgrading an existing config?** Add
 lab. The CLI rejects conflicting settings and other URLs. It never starts a
 fallback app if the separate lab is unavailable.
 
-## Run both modes in memory
+## Run both invoice modes in memory
 
 From Bash with Python 3.12 installed, clone the repo and install the project.
 
@@ -100,15 +106,50 @@ or a server started with different credentials. If verification fails, stop
 the old lab and restart it from the same shell as the checker. HTTPX ignores
 environment proxies and never follows redirects.
 
+## Three-user orders demo
+
+From the installed environment, run these commands. The demo runs entirely
+in memory and needs no tokens or separate server.
+
+```bash
+LAB_MODE=secure idor-check orders-demo
+LAB_MODE=vulnerable idor-check orders-demo
+LAB_MODE=vulnerable idor-check ui
+```
+
+Each order is private. Maya owns order 1, Noah owns order 2 and Zoe owns
+order 3. The CLI prints six comparisons, with six passes in secure mode and
+six potential findings in vulnerable mode. It does not write a report file.
+
+Open [the UI](http://127.0.0.1:8765) and choose **Orders · in memory**.
+Use **Add reader** for additional simulated identities with unique names.
+**Add case** adds another order ID. Its owner is filled in automatically.
+Confirm permission and select **Run IDOR check**. Each card groups one
+expandable line per non-owner. The summary counts comparisons, so adding
+one reader to the three default cases increases the count from six to nine.
+Restart the UI with `LAB_MODE=secure` to switch modes.
+
 ## Limits and responsible use
 
-- The lab covers three seeded invoices, two identities and read access only.
-- Keep `owner` and `public` aligned with the intended policy. Marking a private
-  invoice public can hide a leak.
-- JSON equality can miss partial disclosure. A denial can also mean an expired
-  login or a missing resource. A pass applies only to that case.
-- Use disposable lab credentials. Only test apps you own or have explicit
-  permission to test.
+| Feature | Supported scope |
+| --- | --- |
+| GET paths | `/invoices/{id}` and `/orders/{id}`, with IDs 1, 2 and 3 |
+| Invoice accounts | Alice and Bob, using disposable lab tokens |
+| Order accounts | Three fixed owners plus extra simulated readers in the UI |
+| Network destinations | Verified invoice lab on the two listed loopback addresses, subject to `allowed_hosts` |
+| In-memory runs | Both demos, with no network target |
+| Web results | Up to 24 cases per run, grouped by case |
+
+Arbitrary hosts, custom path templates and external accounts are unsupported.
+Checks never send POST, PUT or DELETE to a target. There is no support for
+IDs in request bodies or automatic endpoint discovery. The browser sends
+its form to the local UI server by POST.
+
+Only test systems you own or have permission to test. The orders demo uses
+a simulated reader label for teaching and should stay in memory. Use only
+disposable credentials for invoices. Marking a private invoice public can
+hide a leak. JSON equality may miss partial disclosure. A pass applies only
+to the comparison shown.
 
 ## Development
 
@@ -121,9 +162,9 @@ unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
 
 Released under the [MIT License](LICENSE).
 
-## Testing your own API
+## Restricting the local invoice host
 
-Only test systems you own or have permission to test. This exercise supports
+Only test systems you own or have permission to test. Network mode supports
 the supplied invoice API only. For a second copy, start Uvicorn with
 `--host 127.0.0.1 --port 9000` and change the network settings in a copy of
 `config.uvicorn.yaml`. Keep the existing cases.
@@ -151,13 +192,12 @@ idor-check ui
 
 Open [idor-check](http://127.0.0.1:8765). The default target is the verified
 lab on port 8000. Use `idor-check ui config.uvicorn.yaml` to apply a YAML
-host restriction. Select `http://lab.test` for an in-memory run using the
+host restriction. Select **Invoices · in memory** for a run using the
 UI process's own `LAB_MODE`. The host list only applies to network requests.
 
 1. Use the two seeded accounts, alice and bob. Blank token fields use the
-   environment. Entered values must match it and clear on submission. Remove
-   an account to enable its replacement.
-2. Keep the path `/invoices/{id}`. Choose an ID from 1 to 3, the intended
+   environment. Entered values must match it and clear on submission.
+2. The path is fixed at `/invoices/{id}`. Choose an ID from 1 to 3, the intended
    owner and whether sharing is public. You can compare up to 24 cases.
 3. Confirm permission and choose **Run IDOR check**. Expand a result to see
    status codes and the first 1,024 characters of each redacted lab body.
