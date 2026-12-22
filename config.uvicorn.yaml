@@ -3,20 +3,20 @@ start_lab: false
 base_url: http://127.0.0.1:8000
 allowed_hosts: ["127.0.0.1", "localhost"]
 accounts:
-  - name: alice
-    token_env: LAB_ALICE_TOKEN
-  - name: bob
-    token_env: LAB_BOB_TOKEN
+  - name: account_1
+    token_env: LAB_ACCOUNT_1_TOKEN
+  - name: account_2
+    token_env: LAB_ACCOUNT_2_TOKEN
 cases:
   - path_template: /invoices/{id}
     resource_id: "1"
-    owner: alice
+    owner: account_1
     is_public: false
   - path_template: /invoices/{id}
     resource_id: "2"
-    owner: bob
+    owner: account_2
     is_public: false
   - path_template: /invoices/{id}
     resource_id: "3"
-    owner: alice
+    owner: account_1
     is_public: true

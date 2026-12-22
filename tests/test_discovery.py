@@ -9,24 +9,24 @@ from idor_check.discovery import discover_owned_ids
 pytestmark = pytest.mark.anyio
 
 
-async def test_alice_discovers_owned_invoice_ids() -> None:
-    """Alice lists invoices and gets the IDs she owns plus public ones."""
+async def test_account_1_discovers_owned_invoice_ids() -> None:
+    """Account_1 lists invoices and gets the IDs she owns plus public ones."""
     ids = await discover_owned_ids(
         "http://lab.test",
         "/invoices",
-        "alice",
-        os.environ["LAB_ALICE_TOKEN"],
+        "account_1",
+        os.environ["LAB_ACCOUNT_1_TOKEN"],
     )
     assert sorted(ids) == ["1", "3"]
 
 
-async def test_bob_discovers_owned_invoice_ids() -> None:
-    """Bob lists invoices and gets the IDs he owns plus public ones."""
+async def test_account_2_discovers_owned_invoice_ids() -> None:
+    """Account_2 lists invoices and gets the IDs he owns plus public ones."""
     ids = await discover_owned_ids(
         "http://lab.test",
         "/invoices",
-        "bob",
-        os.environ["LAB_BOB_TOKEN"],
+        "account_2",
+        os.environ["LAB_ACCOUNT_2_TOKEN"],
     )
     assert sorted(ids) == ["2", "3"]
 
@@ -40,14 +40,14 @@ async def test_discovery_uses_custom_id_field(monkeypatch: pytest.MonkeyPatch) -
     original = lab_app.invoices.copy()
     try:
         lab_app.invoices = {
-            1: {"owner": "alice", "amount": 42, "public": False, "invoice_id": "a1"},
-            2: {"owner": "bob", "amount": 75, "public": False, "invoice_id": "b2"},
+            1: {"owner": "account_1", "amount": 42, "public": False, "invoice_id": "a1"},
+            2: {"owner": "account_2", "amount": 75, "public": False, "invoice_id": "b2"},
         }
         ids = await discover_owned_ids(
             "http://lab.test",
             "/invoices",
-            "alice",
-            os.environ["LAB_ALICE_TOKEN"],
+            "account_1",
+            os.environ["LAB_ACCOUNT_1_TOKEN"],
             id_field="invoice_id",
         )
         assert ids == ["a1"]
@@ -75,6 +75,6 @@ async def test_discovery_rejects_non_array_response(monkeypatch: pytest.MonkeyPa
         await discover_owned_ids(
             "http://lab.test",
             "/invoices",
-            "alice",
-            os.environ["LAB_ALICE_TOKEN"],
+            "account_1",
+            os.environ["LAB_ACCOUNT_1_TOKEN"],
         )

@@ -20,13 +20,13 @@ generic_app = FastAPI()
 
 @generic_app.get("/items/{item_id}")
 def read_item(item_id: str, authorization: str = Header(...)) -> dict:
-    """Return the item to alice, deny bob, and reject unknown tokens."""
+    """Return the item to account_1, deny account_2, and reject unknown tokens."""
     token = authorization.removeprefix("Bearer ")
     if item_id != "1":
         raise HTTPException(status_code=404)
-    if token == "alice-token":
-        return {"owner": "alice", "data": "secret"}
-    if token == "bob-token":
+    if token == "account_1-token":
+        return {"owner": "account_1", "data": "secret"}
+    if token == "account_2-token":
         raise HTTPException(status_code=403)
     raise HTTPException(status_code=401)
 
@@ -46,8 +46,8 @@ def local_lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]
         command = [sys.executable, "-m", "uvicorn", "lab.app:app", "--fd", str(descriptor)]
         # The subprocess needs both lab tokens in its environment.
         monkeypatch.setenv("LAB_MODE", "vulnerable")
-        monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-        monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
+        monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+        monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
         with subprocess.Popen(command, pass_fds=(descriptor,)) as server:
             try:
                 monkeypatch.setenv("LAB_MODE", "secure")
@@ -71,14 +71,14 @@ def generic_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
             f"base_url: {address}\n"
             'allowed_hosts: ["127.0.0.1"]\n'
             "accounts:\n"
-            "  - name: alice\n"
-            "    token: alice-token\n"
-            "  - name: bob\n"
-            "    token: bob-token\n"
+            "  - name: account_1\n"
+            "    token: account_1-token\n"
+            "  - name: account_2\n"
+            "    token: account_2-token\n"
             "cases:\n"
             "  - path_template: /items/{id}\n"
             '    resource_id: "1"\n'
-            "    owner: alice\n"
+            "    owner: account_1\n"
             "    is_public: false\n"
         )
         descriptor = listener.fileno()
@@ -107,7 +107,7 @@ def test_cli_checks_the_separately_running_lab(local_lab: Path) -> None:
     report = Path("report.json").read_text()
     assert json.loads(report)["findings"] == 2
     assert "local target" in result.output
-    for name in ("LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"):
+    for name in ("LAB_ACCOUNT_1_TOKEN", "LAB_ACCOUNT_2_TOKEN"):
         assert os.environ[name] not in result.output + report
 
 
@@ -118,11 +118,11 @@ def test_mismatched_server_credentials_stop_the_run(
     # Mark the separate Uvicorn instance as a bundled demo so the proof check runs.
     settings = local_lab.read_text().replace("start_lab: false", "start_lab: true")
     local_lab.write_text(settings)
-    monkeypatch.setenv("LAB_BOB_TOKEN", secrets.token_hex())
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", secrets.token_hex())
     result = CliRunner().invoke(app, ["run", str(local_lab)])
     assert result.exit_code == 1
     assert "Cannot verify" in result.output
-    assert os.environ["LAB_BOB_TOKEN"] not in result.output
+    assert os.environ["LAB_ACCOUNT_2_TOKEN"] not in result.output
     assert not Path("report.json").exists()
 
 

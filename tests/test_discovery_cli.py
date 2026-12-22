@@ -16,10 +16,10 @@ start_lab: true
 base_url: http://lab.test
 allowed_hosts: [lab.test]
 accounts:
-  - name: alice
-    token_env: LAB_ALICE_TOKEN
-  - name: bob
-    token_env: LAB_BOB_TOKEN
+  - name: account_1
+    token_env: LAB_ACCOUNT_1_TOKEN
+  - name: account_2
+    token_env: LAB_ACCOUNT_2_TOKEN
 cases:
   - path_template: /invoices/{id}
     is_public: false
@@ -32,8 +32,8 @@ def test_discover_writes_expanded_cases(
 ) -> None:
     """The discover command fills owner and resource_id from the lab list endpoint."""
     monkeypatch.setenv("LAB_MODE", "secure")
-    monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-    monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
     config = tmp_path / "config.yaml"
     config.write_text(_config_with_discovery(), encoding="utf-8")
     out = tmp_path / "cases.yaml"
@@ -44,7 +44,7 @@ def test_discover_writes_expanded_cases(
     data = yaml.safe_load(out.read_text())
     cases = data["cases"]
     pairs = {(case["owner"], case["resource_id"]) for case in cases}
-    expected = {("alice", "1"), ("alice", "3"), ("bob", "2"), ("bob", "3")}
+    expected = {("account_1", "1"), ("account_1", "3"), ("account_2", "2"), ("account_2", "3")}
     assert pairs == expected
 
 
@@ -53,14 +53,14 @@ def test_discover_keeps_hand_written_cases(
 ) -> None:
     """Hand-written cases without list_path are copied through unchanged."""
     monkeypatch.setenv("LAB_MODE", "secure")
-    monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-    monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
     config = tmp_path / "config.yaml"
     config.write_text(
         _config_with_discovery()
         + "  - path_template: /invoices/{id}\n"
         + "    resource_id: '99'\n"
-        + "    owner: alice\n"
+        + "    owner: account_1\n"
         + "    is_public: false\n",
         encoding="utf-8",
     )
@@ -73,7 +73,7 @@ def test_discover_keeps_hand_written_cases(
     hand_written = [
         case
         for case in data["cases"]
-        if case.get("resource_id") == "99" and case["owner"] == "alice"
+        if case.get("resource_id") == "99" and case["owner"] == "account_1"
     ]
     assert len(hand_written) == 1
 
@@ -87,10 +87,10 @@ start_lab: true
 base_url: http://lab.test
 allowed_hosts: [lab.test]
 accounts:
-  - name: alice
-    token: alice-secret
-  - name: bob
-    token: bob-secret
+  - name: account_1
+    token: account_1-secret
+  - name: account_2
+    token: account_2-secret
 cases:
   - path_template: /invoices/{id}
 """,

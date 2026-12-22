@@ -20,43 +20,43 @@ start_lab: true
 base_url: http://lab.test
 allowed_hosts: [lab.test]
 accounts:
-  - name: alice
-    token_env: LAB_ALICE_TOKEN
-  - name: bob
-    token_env: LAB_BOB_TOKEN
-  - name: carol
-    token_env: LAB_CAROL_TOKEN
+  - name: account_1
+    token_env: LAB_ACCOUNT_1_TOKEN
+  - name: account_2
+    token_env: LAB_ACCOUNT_2_TOKEN
+  - name: account_3
+    token_env: LAB_ACCOUNT_3_TOKEN
 cases:
   - path_template: /invoices/{id}
     resource_id: '1'
-    owner: alice
+    owner: account_1
     is_public: false
   - path_template: /invoices/{id}
     resource_id: '2'
-    owner: bob
+    owner: account_2
     is_public: false
   - path_template: /invoices/{id}
     resource_id: '3'
-    owner: alice
+    owner: account_1
     is_public: true
   - path_template: /invoices/{id}
     resource_id: '4'
-    owner: carol
+    owner: account_3
     is_public: false
 """
 
 
 def _seed_three_accounts_and_four_invoices(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Set tokens and add a fourth invoice owned by carol."""
+    """Set tokens and add a fourth invoice owned by account_3."""
     # Fixed tokens let the in-memory lab recognize all three accounts.
-    monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-    monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
-    monkeypatch.setenv("LAB_CAROL_TOKEN", "carol-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_3_TOKEN", "account_3-secret")
 
-    # The bundled lab only knows alice and bob by default.
+    # The bundled lab only knows account_1 and account_2 by default.
     from lab import app as lab_app
 
-    lab_app.invoices[4] = {"owner": "carol", "amount": 99, "public": False}
+    lab_app.invoices[4] = {"owner": "account_3", "amount": 99, "public": False}
 
 
 async def test_matrix_finds_planted_bugs_in_vulnerable_mode(
@@ -67,7 +67,11 @@ async def test_matrix_finds_planted_bugs_in_vulnerable_mode(
     _seed_three_accounts_and_four_invoices(monkeypatch)
 
     config = load_config(_write_config(""))
-    tokens = {"alice": "alice-secret", "bob": "bob-secret", "carol": "carol-secret"}
+    tokens = {
+        "account_1": "account_1-secret",
+        "account_2": "account_2-secret",
+        "account_3": "account_3-secret",
+    }
     summaries, rows = await run_matrix(config, tokens)
 
     flagged = [row for row in rows if row["result"] == "potential_idor"]
@@ -86,7 +90,11 @@ async def test_matrix_passes_in_secure_mode(
     _seed_three_accounts_and_four_invoices(monkeypatch)
 
     config = load_config(_write_config(""))
-    tokens = {"alice": "alice-secret", "bob": "bob-secret", "carol": "carol-secret"}
+    tokens = {
+        "account_1": "account_1-secret",
+        "account_2": "account_2-secret",
+        "account_3": "account_3-secret",
+    }
     summaries, rows = await run_matrix(config, tokens)
 
     flagged = [row for row in rows if row["result"] == "potential_idor"]
@@ -103,7 +111,11 @@ async def test_matrix_stops_when_limit_is_too_low(
     _seed_three_accounts_and_four_invoices(monkeypatch)
 
     config = load_config(_write_config("max_requests: 2\n"))
-    tokens = {"alice": "alice-secret", "bob": "bob-secret", "carol": "carol-secret"}
+    tokens = {
+        "account_1": "account_1-secret",
+        "account_2": "account_2-secret",
+        "account_3": "account_3-secret",
+    }
 
     with pytest.raises(RequestLimitReached):
         await run_matrix(config, tokens)

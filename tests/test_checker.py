@@ -10,25 +10,28 @@ from idor_check.config import Case
 
 pytestmark = pytest.mark.anyio
 private_case = Case(
-    path_template="/invoices/{id}", resource_id="1", owner="alice", is_public=False
+    path_template="/invoices/{id}", resource_id="1", owner="account_1", is_public=False
 )
-invoice = {"owner": "alice", "amount": 42}
+invoice = {"owner": "account_1", "amount": 42}
 
 
 async def test_other_user_can_read_private_invoice_is_flagged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Enable the flaw via monkeypatch. Return nothing or raise AssertionError if missed."""
-    # Bob sees the exact invoice Alice owns.
+    # Account_2 sees the exact invoice Account_1 owns.
     monkeypatch.setenv("LAB_MODE", "vulnerable")
     # lab_tokens must be set before the in-memory app validates the proof challenge.
-    monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-    monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
     assert (
         await checker.check_case(
             "http://lab.test",
             private_case,
-            account_token_envs={"alice": "alice-secret", "bob": "bob-secret"},
+            account_token_envs={
+                "account_1": "account_1-secret",
+                "account_2": "account_2-secret",
+            },
         )
         == "potential_idor"
     )
@@ -37,16 +40,19 @@ async def test_other_user_can_read_private_invoice_is_flagged(
 async def test_public_invoice_is_expected_to_match(monkeypatch: pytest.MonkeyPatch) -> None:
     """Take no inputs. Return nothing or raise AssertionError on a false positive."""
     # Public sharing takes priority over matching content.
-    monkeypatch.setenv("LAB_ALICE_TOKEN", "alice-secret")
-    monkeypatch.setenv("LAB_BOB_TOKEN", "bob-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_1_TOKEN", "account_1-secret")
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", "account_2-secret")
     public_case = Case(
-        path_template="/invoices/{id}", resource_id="3", owner="alice", is_public=True
+        path_template="/invoices/{id}", resource_id="3", owner="account_1", is_public=True
     )
     assert (
         await checker.check_case(
             "http://lab.test",
             public_case,
-            account_token_envs={"alice": "alice-secret", "bob": "bob-secret"},
+            account_token_envs={
+                "account_1": "account_1-secret",
+                "account_2": "account_2-secret",
+            },
         )
         == "pass"
     )
@@ -63,7 +69,7 @@ async def test_owner_failure_stops_before_other_user_read(
         await checker.check_case(
             "http://lab.test",
             private_case,
-            account_token_envs={"alice": "aaaaa", "bob": "bbbbb"},
+            account_token_envs={"account_1": "aaaaa", "account_2": "bbbbb"},
         )
         == "inconclusive"
     )
@@ -71,11 +77,11 @@ async def test_owner_failure_stops_before_other_user_read(
         "http://lab.test",
         "/invoices/{id}",
         "1",
-        "alice",
+        "account_1",
         account_token="aaaaa",
         verify_lab=False,
         allowed_hosts=None,
-        account_token_envs={"alice": "aaaaa", "bob": "bbbbb"},
+        account_token_envs={"account_1": "aaaaa", "account_2": "bbbbb"},
     )
 
 
@@ -87,14 +93,14 @@ async def test_denials_pass_but_errors_and_different_data_are_inconclusive(
     monkeypatch: pytest.MonkeyPatch, status: int, expected: str
 ) -> None:
     """Stub the second status via monkeypatch. Return nothing or fail on verdict mismatch."""
-    # A different payload on success cannot establish that Alice's invoice was returned.
+    # A different payload on success cannot establish that Account_1's invoice was returned.
     responses = [httpx.Response(200, json=invoice), httpx.Response(status, json={"amount": 0})]
     monkeypatch.setattr(checker, "get_resource", AsyncMock(side_effect=responses))
     assert (
         await checker.check_case(
             "http://lab.test",
             private_case,
-            account_token_envs={"alice": "aaaaa", "bob": "bbbbb"},
+            account_token_envs={"account_1": "aaaaa", "account_2": "bbbbb"},
         )
         == expected
     )
@@ -102,16 +108,16 @@ async def test_denials_pass_but_errors_and_different_data_are_inconclusive(
 
 async def test_wrong_owner_cannot_establish_a_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
     """Set the mode via monkeypatch. Return nothing or fail on a misleading verdict."""
-    # Bob can read invoice 1 here, but his response is not a valid owner baseline.
+    # Account_2 can read invoice 1 here, but his response is not a valid owner baseline.
     monkeypatch.setenv("LAB_MODE", "vulnerable")
     wrong_owner = Case(
-        path_template="/invoices/{id}", resource_id="1", owner="bob", is_public=False
+        path_template="/invoices/{id}", resource_id="1", owner="account_2", is_public=False
     )
     assert (
         await checker.check_case(
             "http://lab.test",
             wrong_owner,
-            account_token_envs={"alice": "aaaaa", "bob": "bbbbb"},
+            account_token_envs={"account_1": "aaaaa", "account_2": "bbbbb"},
         )
         == "inconclusive"
     )

@@ -14,7 +14,7 @@ from lab.settings import lab_proof, lab_tokens
 async def verify_lab(client: httpx.AsyncClient, tokens: dict[str, str] | None = None) -> None:
     """Check client and tokens. Return nothing or raise ValueError or HTTPError."""
     resolved = tokens if tokens is not None else lab_tokens()
-    if resolved["alice"] == resolved["bob"]:
+    if resolved["account_1"] == resolved["account_2"]:
         raise ValueError("Identical lab tokens. Give each lab user a different token.")
     # A fresh challenge prevents replay of an earlier proof. It contains no credentials.
     challenge = secrets.token_hex(32)

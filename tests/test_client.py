@@ -18,13 +18,13 @@ async def test_owner_gets_resource_with_get() -> None:
         "http://lab.test",
         "/invoices/{id}",
         "1",
-        "alice",
-        account_token_env="LAB_ALICE_TOKEN",
+        "account_1",
+        account_token_env="LAB_ACCOUNT_1_TOKEN",
         verify_lab=True,
     )
     assert response.request.method == "GET"
     assert response.status_code == 200
-    assert response.json()["owner"] == "alice"
+    assert response.json()["owner"] == "account_1"
 
 
 async def test_resource_id_is_quoted() -> None:
@@ -34,8 +34,8 @@ async def test_resource_id_is_quoted() -> None:
         "http://lab.test",
         "/invoices/{id}",
         "1/extra",
-        "alice",
-        account_token_env="LAB_ALICE_TOKEN",
+        "account_1",
+        account_token_env="LAB_ACCOUNT_1_TOKEN",
         verify_lab=True,
     )
     assert response.status_code == 404
@@ -47,22 +47,22 @@ async def test_client_rejects_unlisted_address_before_reading_tokens(
 ) -> None:
     """Remove a token with monkeypatch. Fail on a missed URL check, else return nothing."""
     # Even callers bypassing YAML validation cannot change the destination.
-    monkeypatch.delenv("LAB_BOB_TOKEN")
+    monkeypatch.delenv("LAB_ACCOUNT_2_TOKEN")
     with pytest.raises(ValueError, match="allowed_hosts"):
-        await get_resource("http://example.org", "/invoices/{id}", "1", "alice")
+        await get_resource("http://example.org", "/invoices/{id}", "1", "account_1")
 
 
 async def test_equal_tokens_cannot_simulate_two_users(monkeypatch: pytest.MonkeyPatch) -> None:
     """Set duplicate credentials via monkeypatch. Fail if accepted, else return nothing."""
     # Reusing one identity would cause a false finding on a private resource.
-    monkeypatch.setenv("LAB_BOB_TOKEN", os.environ["LAB_ALICE_TOKEN"])
+    monkeypatch.setenv("LAB_ACCOUNT_2_TOKEN", os.environ["LAB_ACCOUNT_1_TOKEN"])
     with pytest.raises(ValueError, match="different"):
         await get_resource(
             "http://lab.test",
             "/invoices/{id}",
             "1",
-            "alice",
-            account_token_env="LAB_ALICE_TOKEN",
+            "account_1",
+            account_token_env="LAB_ACCOUNT_1_TOKEN",
             verify_lab=True,
         )
 
@@ -80,8 +80,8 @@ async def test_redirect_from_lab_proof_never_receives_credentials(
             "http://127.0.0.1:8000",
             "/invoices/{id}",
             "1",
-            "alice",
-            account_token_env="LAB_ALICE_TOKEN",
+            "account_1",
+            account_token_env="LAB_ACCOUNT_1_TOKEN",
             verify_lab=True,
         )
     send.assert_awaited_once()
@@ -103,8 +103,8 @@ async def test_uvicorn_unavailable_does_not_start_in_memory_lab(
             "http://127.0.0.1:8000",
             "/invoices/{id}",
             "1",
-            "alice",
-            account_token_env="LAB_ALICE_TOKEN",
+            "account_1",
+            account_token_env="LAB_ACCOUNT_1_TOKEN",
             verify_lab=True,
         )
 
@@ -118,7 +118,7 @@ async def test_arbitrary_allowed_host_skips_lab_proof(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
     # 10.0.0.1 is not a bundled lab, but the client still checks allowed_hosts first.
     with pytest.raises(ValueError, match="allowed_hosts"):
-        await get_resource("http://10.0.0.1:8000", "/items/{id}", "1", "alice")
+        await get_resource("http://10.0.0.1:8000", "/items/{id}", "1", "account_1")
 
 
 def test_lab_client_defaults_require_allowed_host() -> None:

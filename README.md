@@ -55,8 +55,8 @@ Generate disposable tokens for the demo lab, then run both modes:
 
 ```bash
 set +x
-export LAB_ALICE_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
-export LAB_BOB_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+export LAB_ACCOUNT_1_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
+export LAB_ACCOUNT_2_TOKEN="$(python -c 'import secrets; print(secrets.token_hex())')"
 LAB_MODE=secure idor-check run config.yaml
 LAB_MODE=vulnerable idor-check run config.yaml
 ```
@@ -65,9 +65,9 @@ Expected output for the demo:
 
 | Case | Owner | Other user | Secure | Vulnerable |
 | --- | --- | --- | --- | --- |
-| 1, private | alice | bob | pass | potential_idor |
-| 2, private | bob | alice | pass | potential_idor |
-| 3, public | alice | bob | pass | pass |
+| 1, private | account_1 | account_2 | pass | potential_idor |
+| 2, private | account_2 | account_1 | pass | potential_idor |
+| 3, public | account_1 | account_2 | pass | pass |
 
 ### Web UI
 
@@ -100,22 +100,22 @@ start_lab: false
 base_url: http://127.0.0.1:8000
 allowed_hosts: ["127.0.0.1", "localhost"]
 accounts:
-  - name: alice
-    token_env: ALICE_API_TOKEN
-  - name: bob
-    token_env: BOB_API_TOKEN
+  - name: account_1
+    token_env: ACCOUNT_1_API_TOKEN
+  - name: account_2
+    token_env: ACCOUNT_2_API_TOKEN
 cases:
   - path_template: /api/documents/{id}
     resource_id: "42"
-    owner: alice
+    owner: account_1
     is_public: false
 ```
 
 Run it:
 
 ```bash
-export ALICE_API_TOKEN=...
-export BOB_API_TOKEN=...
+export ACCOUNT_1_API_TOKEN=...
+export ACCOUNT_2_API_TOKEN=...
 idor-check run myapi.yaml
 ```
 
@@ -193,7 +193,7 @@ did not reveal one.
 pytest -q
 ruff check .
 ruff format --check .
-unset LAB_ALICE_TOKEN LAB_BOB_TOKEN
+unset LAB_ACCOUNT_1_TOKEN LAB_ACCOUNT_2_TOKEN
 ```
 
 Released under the [MIT License](LICENSE).

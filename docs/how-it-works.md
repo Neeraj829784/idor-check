@@ -10,11 +10,11 @@ A case is just a small rule:
 ```yaml
 - path_template: /api/documents/{id}
   resource_id: "42"
-  owner: alice
+  owner: account_1
   is_public: false
 ```
 
-It says: "Document 42 is owned by Alice, it should be private, and it lives at
+It says: "Document 42 is owned by Account_1, it should be private, and it lives at
 `/api/documents/42` when the `{id}` placeholder is filled in."
 
 The checker also knows the base URL of the target and a token for every account.
@@ -91,14 +91,14 @@ truncates bodies to 1,024 characters before sending them to the browser.
 
 ## A worked example
 
-Imagine a private document owned by Alice.
+Imagine a private document owned by Account_1.
 
-1. Alice's GET returns `200 {"owner": "alice", "content": "secret"}`. The
+1. Account_1's GET returns `200 {"owner": "account_1", "content": "secret"}`. The
    baseline is valid.
-2. Bob's GET returns `403 Forbidden`. The access control is working, so the case
+2. Account_2's GET returns `403 Forbidden`. The access control is working, so the case
    is `pass`.
-3. In vulnerable mode, Bob's GET also returns `200` with the exact same JSON. The
+3. In vulnerable mode, Account_2's GET also returns `200` with the exact same JSON. The
    tool records `potential_idor` because a private resource leaked unchanged to
    another user.
-4. If Bob saw a different JSON instead, the tool would record `inconclusive`,
-   because the response alone cannot prove Alice's document was exposed.
+4. If Account_2 saw a different JSON instead, the tool would record `inconclusive`,
+   because the response alone cannot prove Account_1's document was exposed.

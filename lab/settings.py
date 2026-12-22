@@ -6,17 +6,18 @@ import os
 
 def lab_tokens() -> dict[str, str]:
     """Read lab tokens from the environment. Raise ValueError for unusable identities."""
-    # Accept alice and bob as the minimum demo pair, plus optional carol for matrix tests.
-    names = ["LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"]
-    if os.getenv("LAB_CAROL_TOKEN"):
-        names.append("LAB_CAROL_TOKEN")
+    # Accept account_1 and account_2 as the minimum demo pair, plus optional
+    # account_3 for matrix tests.
+    names = ["LAB_ACCOUNT_1_TOKEN", "LAB_ACCOUNT_2_TOKEN"]
+    if os.getenv("LAB_ACCOUNT_3_TOKEN"):
+        names.append("LAB_ACCOUNT_3_TOKEN")
     tokens = {name[4:-6].lower(): os.getenv(name, "") for name in names}
     # Reject whitespace and control characters before putting a token in a header.
     for token in tokens.values():
         if not token or not token.isascii() or not token.isprintable() or " " in token:
             raise ValueError(
-                "Missing or invalid lab token. Set LAB_ALICE_TOKEN, LAB_BOB_TOKEN "
-                "and LAB_CAROL_TOKEN to nonempty printable ASCII values without spaces."
+                "Missing or invalid lab token. Set LAB_ACCOUNT_1_TOKEN, LAB_ACCOUNT_2_TOKEN "
+                "and LAB_ACCOUNT_3_TOKEN to nonempty printable ASCII values without spaces."
             )
     # Equal credentials would make two requests look like the same user.
     if len(set(tokens.values())) != len(tokens):
@@ -38,5 +39,5 @@ def lab_proof(challenge: str, tokens: dict[str, str]) -> str:
     # Each run uses disposable credentials. A service that happens to occupy the lab port
     # must prove it has both of them before we send either user's Authorization header.
     # A newline separates the keys because tokens cannot contain control characters.
-    key = tokens["alice"] + "\n" + tokens["bob"]
+    key = tokens["account_1"] + "\n" + tokens["account_2"]
     return hmac.digest(key.encode(), challenge.encode(), "sha256").hex()

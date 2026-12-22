@@ -13,14 +13,14 @@ def _valid_yaml() -> str:
 base_url: http://127.0.0.1:8000
 allowed_hosts: ["127.0.0.1", "localhost"]
 accounts:
-  - name: alice
-    token: "alice-token"
-  - name: bob
-    token: "bob-token"
+  - name: account_1
+    token: "account_1-token"
+  - name: account_2
+    token: "account_2-token"
 cases:
   - path_template: /invoices/{id}
     resource_id: "1"
-    owner: alice
+    owner: account_1
     is_public: false
 """
 

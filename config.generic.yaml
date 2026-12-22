@@ -3,16 +3,16 @@ start_lab: false
 base_url: http://127.0.0.1:8000
 allowed_hosts: ["127.0.0.1", "localhost"]
 accounts:
-  - name: alice
-    token_env: ALICE_API_TOKEN
-  - name: bob
-    token_env: BOB_API_TOKEN
+  - name: account_1
+    token_env: ACCOUNT_1_API_TOKEN
+  - name: account_2
+    token_env: ACCOUNT_2_API_TOKEN
 cases:
   - path_template: /api/documents/{id}
     resource_id: "42"
-    owner: alice
+    owner: account_1
     is_public: false
   - path_template: /api/shared/{id}
     resource_id: "7"
-    owner: bob
+    owner: account_2
     is_public: true

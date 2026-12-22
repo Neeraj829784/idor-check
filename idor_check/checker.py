@@ -8,9 +8,9 @@ from idor_check.config import Case
 
 def other_user(owner: str) -> str:
     """Return the other seeded user for a validated owner name. No expected errors."""
-    if owner == "alice":
-        return "bob"
-    return "alice"
+    if owner == "account_1":
+        return "account_2"
+    return "account_1"
 
 
 async def check_case(

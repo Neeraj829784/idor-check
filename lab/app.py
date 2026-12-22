@@ -9,9 +9,9 @@ app = FastAPI()
 
 
 invoices: dict[int, dict[str, str | int | bool]] = {
-    1: {"owner": "alice", "amount": 42, "public": False},
-    2: {"owner": "bob", "amount": 75, "public": False},
-    3: {"owner": "alice", "amount": 10, "public": True},
+    1: {"owner": "account_1", "amount": 42, "public": False},
+    2: {"owner": "account_2", "amount": 75, "public": False},
+    3: {"owner": "account_1", "amount": 10, "public": True},
 }
 
 

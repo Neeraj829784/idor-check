@@ -20,11 +20,15 @@ pytestmark = pytest.mark.anyio
 # A tiny third-party API used only by the multi-account test below.
 notes_app = FastAPI()
 notes = {
-    "1": {"owner": "carol", "content": "Carol's note"},
-    "2": {"owner": "dave", "content": "Dave's note"},
-    "3": {"owner": "erin", "content": "Erin's note"},
+    "1": {"owner": "account_1", "content": "Account_1's note"},
+    "2": {"owner": "account_2", "content": "Account_2's note"},
+    "3": {"owner": "account_3", "content": "Account_3's note"},
 }
-note_tokens = {"carol": "carol-token", "dave": "dave-token", "erin": "erin-token"}
+note_tokens = {
+    "account_1": "account_1-token",
+    "account_2": "account_2-token",
+    "account_3": "account_3-token",
+}
 
 
 @notes_app.get("/notes/{note_id}")
@@ -81,11 +85,16 @@ async def submit(url: str, path: str = "/invoices/{id}") -> httpx.Response:
         "permission": True,
         "base_url": url,
         "accounts": [
-            {"name": "alice", "token": os.environ["LAB_ALICE_TOKEN"]},
-            {"name": "bob", "token": os.environ["LAB_BOB_TOKEN"]},
+            {"name": "account_1", "token": os.environ["LAB_ACCOUNT_1_TOKEN"]},
+            {"name": "account_2", "token": os.environ["LAB_ACCOUNT_2_TOKEN"]},
         ],
         "endpoints": [
-            {"path_template": path, "resource_id": "1", "owner": "alice", "is_public": False}
+            {
+                "path_template": path,
+                "resource_id": "1",
+                "owner": "account_1",
+                "is_public": False,
+            }
         ],
     }
     transport = httpx.ASGITransport(app=app)
@@ -104,7 +113,7 @@ async def test_web_verdict_and_redaction(
     monkeypatch.setenv("LAB_MODE", mode)
     response = await submit("http://lab.test")
     assert response.json()["results"][0]["result"] == verdict
-    for key in ("LAB_ALICE_TOKEN", "LAB_BOB_TOKEN"):
+    for key in ("LAB_ACCOUNT_1_TOKEN", "LAB_ACCOUNT_2_TOKEN"):
         assert os.environ[key] not in response.text
 
 
@@ -117,7 +126,7 @@ async def test_outside_host_is_rejected() -> None:
 async def test_validation_errors_omit_input() -> None:
     """Use a secret as an invalid path. Return nothing or fail if echoed."""
     # Even errors must omit invalid input values.
-    secret = os.environ["LAB_BOB_TOKEN"]
+    secret = os.environ["LAB_ACCOUNT_2_TOKEN"]
     response = await submit("http://lab.test", secret)
     assert response.status_code == 422
     assert secret not in response.text
@@ -126,9 +135,9 @@ async def test_validation_errors_omit_input() -> None:
 async def test_preview_redacts_escaped_tokens_before_truncating() -> None:
     """Preview synthetic JSON. Return nothing or fail on leaked credentials or excess text."""
     # A quoted lab credential should remain hidden even inside a long JSON string.
-    token = os.environ["LAB_ALICE_TOKEN"] + '"'
+    token = os.environ["LAB_ACCOUNT_1_TOKEN"] + '"'
     response = httpx.Response(200, json={"value": token + "x" * 2000})
-    body = preview(response, {"alice": token})["body"]
+    body = preview(response, {"account_1": token})["body"]
     assert isinstance(body, str)
     assert "[redacted]" in body
     assert len(body) == 1024
@@ -169,7 +178,12 @@ async def submit_generic(base_url: str, path: str, accounts: list[dict]) -> http
         "base_url": base_url,
         "accounts": accounts,
         "endpoints": [
-            {"path_template": path, "resource_id": "1", "owner": "carol", "is_public": False}
+            {
+                "path_template": path,
+                "resource_id": "1",
+                "owner": "account_1",
+                "is_public": False,
+            }
         ],
     }
     transport = httpx.ASGITransport(app=app)
@@ -181,9 +195,9 @@ async def test_generic_three_account_api_flags_idor_and_stays_clean(notes_url: s
     """Run against the notes app in its current mode. Return nothing or fail on bad verdicts."""
     # The fixture parameter supplies either secure or vulnerable mode via TEST_MODE.
     accounts = [
-        {"name": "carol", "token": "carol-token"},
-        {"name": "dave", "token": "dave-token"},
-        {"name": "erin", "token": "erin-token"},
+        {"name": "account_1", "token": "account_1-token"},
+        {"name": "account_2", "token": "account_2-token"},
+        {"name": "account_3", "token": "account_3-token"},
     ]
     response = await submit_generic(notes_url, "/notes/{id}", accounts)
     assert response.status_code == 200, response.text
@@ -193,7 +207,7 @@ async def test_generic_three_account_api_flags_idor_and_stays_clean(notes_url: s
     expected = "potential_idor" if mode == "vulnerable" else "pass"
     for row in results:
         assert row["result"] == expected
-        assert row["other"] in ("dave", "erin")
+        assert row["other"] in ("account_2", "account_3")
         assert row["owner_response"]["status"] == 200
 
 
@@ -202,8 +216,8 @@ async def test_redirect_to_unlisted_host_is_blocked(notes_url: str) -> None:
     is not followed."""
     # The client refuses to follow redirects, so the owner baseline stays a 302.
     accounts = [
-        {"name": "carol", "token": "carol-token"},
-        {"name": "dave", "token": "dave-token"},
+        {"name": "account_1", "token": "account_1-token"},
+        {"name": "account_2", "token": "account_2-token"},
     ]
     response = await submit_generic(notes_url, "/redirect/{id}", accounts)
     assert response.status_code == 200, response.text

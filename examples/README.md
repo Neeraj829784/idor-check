@@ -1,5 +1,10 @@
 # Verified test: OWASP VAmPI
 
+> The `alice`/`bob` account names below are the real usernames that were
+> registered in the external VAmPI app. They are kept as-is here because the
+> reproduction steps depend on those exact VAmPI credentials, unlike the bundled
+> `lab/` demos which use generic `account_1`/`account_2` placeholder names.
+
 This directory documents an end-to-end test of `idor-check` against [OWASP
 VAmPI](https://github.com/erev0s/VAmPI), a deliberately vulnerable REST API.
 Unlike the bundled `lab/` demos, VAmPI is an external application, so this shows
