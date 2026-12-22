@@ -12,3 +12,9 @@ def lab_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LAB_ALICE_TOKEN", secrets.token_hex())
     monkeypatch.setenv("LAB_BOB_TOKEN", secrets.token_hex())
     monkeypatch.delenv("LAB_MODE", raising=False)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Return the CLI's asyncio backend for async tests. No inputs or expected errors."""
+    return "asyncio"
