@@ -67,3 +67,21 @@ def ui(config: Path | None = None) -> None:
     # Stay private to this machine and avoid logging request URLs.
     typer.echo("Open http://127.0.0.1:8765")
     uvicorn.run(web_app, host="127.0.0.1", port=8765, access_log=False)
+
+
+@app.command()
+def orders_demo() -> None:
+    """Print six order comparisons. No inputs or return. Bad mode raises typer.Exit."""
+    from lab.orders import compare_order, owners
+
+    try:
+        typer.echo(f"Orders demo ({lab_mode()})")
+        for number in (1, 2, 3):
+            rows = asyncio.run(compare_order(number, list(owners)))
+            for row in rows:
+                typer.echo(
+                    f"/orders/{number}  {row['owner']} vs {row['other']}  {row['result']}"
+                )
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
