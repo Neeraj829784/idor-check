@@ -46,14 +46,6 @@ def _resolve_host(netloc: str, allowed_hosts: list[str]) -> str:
     return netloc
 
 
-def _is_bundled_lab(base_url: str) -> bool:
-    """Return True for the in-memory or verified bundled invoice lab address."""
-    return base_url == config.MEMORY_URL or urlparse(base_url).hostname in (
-        "127.0.0.1",
-        "localhost",
-    )
-
-
 def lab_client(
     base_url: str,
     verify: bool,
@@ -68,7 +60,7 @@ def lab_client(
     netloc = parsed.netloc
     host = netloc.split(":")[0]
     hosts = allowed_hosts or config.DEFAULT_ALLOWED_HOSTS
-    # lab.test is the in-memory demo host; loopback aliases are also bundled demos.
+    # lab.test is the in-memory demo host; any other host needs an explicit allow-list entry.
     if netloc not in hosts and host not in hosts and host != "lab.test":
         raise ValueError(
             f"Host {netloc!r} is not in allowed_hosts. "
@@ -93,8 +85,8 @@ def lab_client(
         trust_env=False,
         follow_redirects=False,
     )
-    # The proof challenge is only for the bundled demo labs, not arbitrary allowed hosts.
-    if verify and _is_bundled_lab(base_url):
+    # The proof challenge runs only when the caller explicitly asks for lab verification.
+    if verify:
         return _VerifiedClient(client, tokens=tokens)  # type: ignore[return-value]
     return client
 

@@ -18,9 +18,12 @@ async def check_case(
     case: Case,
     account_token_envs: dict[str, str] | None = None,
     allowed_hosts: list[str] | None = None,
+    verify_lab: bool = False,
 ) -> str:
     """Return a verdict for a URL and case. Invalid credentials or URL raise ValueError."""
-    verdict, _, _ = await compare_resource(base_url, case, account_token_envs, allowed_hosts)
+    verdict, _, _ = await compare_resource(
+        base_url, case, account_token_envs, allowed_hosts, verify_lab=verify_lab
+    )
     return verdict
 
 
@@ -29,6 +32,7 @@ async def compare_resource(
     case: Case,
     account_token_envs: dict[str, str] | None = None,
     allowed_hosts: list[str] | None = None,
+    verify_lab: bool = False,
 ) -> tuple[str, httpx.Response, httpx.Response | None]:
     """Return verdict and both reads for a URL and case. Bad settings raise ValueError."""
     token_envs = account_token_envs or {}
@@ -39,7 +43,7 @@ async def compare_resource(
         case.resource_id,
         case.owner,
         account_token=token_envs.get(case.owner),
-        verify_lab=True,
+        verify_lab=verify_lab,
         allowed_hosts=allowed_hosts,
         account_token_envs=token_envs,
     )
@@ -57,7 +61,7 @@ async def compare_resource(
         case.resource_id,
         other,
         account_token=token_envs.get(other),
-        verify_lab=True,
+        verify_lab=verify_lab,
         allowed_hosts=allowed_hosts,
         account_token_envs=token_envs,
     )

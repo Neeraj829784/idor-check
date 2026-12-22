@@ -73,7 +73,7 @@ async def test_owner_failure_stops_before_other_user_read(
         "1",
         "alice",
         account_token="aaaaa",
-        verify_lab=True,
+        verify_lab=False,
         allowed_hosts=None,
         account_token_envs={"alice": "aaaaa", "bob": "bbbbb"},
     )

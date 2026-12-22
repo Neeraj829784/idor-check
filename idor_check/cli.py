@@ -32,6 +32,7 @@ async def run_cases(config: Config) -> list[dict[str, str]]:
             case,
             account_token_envs=tokens,
             allowed_hosts=config.allowed_hosts,
+            verify_lab=config.start_lab,
         )
         rows.append(result_row(case, verdict))
     return rows

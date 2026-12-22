@@ -120,6 +120,7 @@ async def results(settings: Config, tokens: dict[str, str]) -> list[dict[str, ob
             case,
             account_token_envs=tokens,
             allowed_hosts=settings.allowed_hosts,
+            verify_lab=settings.start_lab,
         )
         rows.append(
             {
