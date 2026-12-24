@@ -1,17 +1,31 @@
-# idor-check
+[![idor-check • API authorization testing • Watch the 90-second narrated dashboard demo](docs/screenshots/cover.png)](https://neeraj829784.github.io/idor-check/)
 
-**Who can read each API record?** `idor-check` is a Python CLI and local dashboard for reviewing object-level authorization. It compares an owner’s access with other accounts and flags matching private records as possible insecure direct object references (IDOR).
+<p align="center">
+  <a href="https://neeraj829784.github.io/idor-check/"><strong>▶ Play the demo</strong></a> &nbsp; · &nbsp;
+  <a href="#try-the-orders-demo">Quick start</a> &nbsp; · &nbsp;
+  <a href="docs/screenshots/">Screenshots</a> &nbsp; · &nbsp;
+  <a href="docs/how-it-works.md">How it works</a>
+</p>
 
-[Watch the narrated 90-second walkthrough](docs/screenshots/walkthrough.mp4) · [Dashboard gallery](docs/screenshots/) · [Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
+**Can Noah read Maya’s private order?** Both users can sign in. Only Maya should see her order.
 
-![Six order checks pass with ownership enforcement and six are flagged without it. The public invoice remains readable in both modes.](docs/screenshots/overview.gif)
+`idor-check` is a Python CLI and local dashboard for testing object-level authorization. It compares the owner’s response with each other reader’s response and flags matching private records as potential insecure direct object references (IDOR).
 
-The walkthrough uses synthetic data from two in-memory labs. The same response can be a warning for a private order and the expected result for a public invoice.
+[![Real dashboard with three simulated accounts, their orders and the permission check](docs/screenshots/orders-setup.png)](docs/screenshots/orders-setup.png)
 
-| Lab | Secure mode | Missing ownership check |
-| --- | --- | --- |
-| Three private orders | [6 passes](docs/screenshots/clean-run.png) | [6 potential IDORs](docs/screenshots/findings-run.png) |
-| Two private invoices and one public invoice | [3 passes](docs/screenshots/invoices-secure.png) | [2 potential IDORs and 1 pass](docs/screenshots/invoices-vulnerable.png) |
+## What changes when the ownership check is missing?
+
+In the secure lab, Maya receives **200 OK** and Noah receives **403 Forbidden**. In the vulnerable lab, Noah receives the same private record as Maya. All six comparisons change from a pass to a finding for review.
+
+[![The first order in both lab modes. Noah’s response changes from 403 to 200 while Maya’s stays at 200.](docs/screenshots/overview.gif)](docs/screenshots/)
+
+[Secure run](docs/screenshots/clean-run.png) · [Vulnerable run](docs/screenshots/findings-run.png) · [Download the narrated MP4](https://raw.githubusercontent.com/Neeraj829784/idor-check/main/docs/screenshots/walkthrough.mp4)
+
+## When two successful reads are correct
+
+The invoice lab includes an intentionally public record. Both accounts can read all three invoices in vulnerable mode, but only the **two private invoices** need review.
+
+[![Dashboard results showing two potential IDORs and one pass for the public invoice](docs/screenshots/invoice-detail.png)](docs/screenshots/invoices-vulnerable.png)
 
 ## Try the orders demo
 
@@ -42,13 +56,16 @@ Orders demo (vulnerable)
 
 ## Compare invoice results
 
-The [invoice lab](lab/app.py) adds a public invoice as a control. Both accounts should be able to read it in either mode. Only the two private invoices should change when the lab switches modes.
+Compare the [secure results](docs/screenshots/invoices-secure.png) with the [vulnerable results](docs/screenshots/invoices-vulnerable.png) from the same [invoice lab](lab/app.py).
 
 | Invoice | Owner | Other reader | Secure mode | Vulnerable mode |
 | --- | --- | --- | --- | --- |
 | 1 · Private | `account_1` | `account_2` | `pass` | `potential_idor` |
 | 2 · Private | `account_2` | `account_1` | `pass` | `potential_idor` |
 | 3 · Public | `account_1` | `account_2` | `pass` | `pass` |
+
+<details>
+<summary>Run the invoice lab from the command line</summary>
 
 Use the same virtual environment and the bundled [example configuration](config.example.yaml). This block creates disposable credentials in a subshell. Each run replaces `report.json` in the current directory.
 
@@ -63,6 +80,8 @@ Use the same virtual environment and the bundled [example configuration](config.
 ```
 
 Expect **0 findings** followed by **2 findings**. Both runs can exit successfully. For automated checks, read `findings` and inspect the individual `cases` for inconclusive results. The [end-to-end test](tests/test_end_to_end.py) checks both modes.
+
+</details>
 
 ## Read the verdicts
 

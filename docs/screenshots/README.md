@@ -1,6 +1,6 @@
 # Dashboard walkthrough
 
-[Download the narrated walkthrough with captions](walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
+[▶ Play the narrated walkthrough](https://neeraj829784.github.io/idor-check/) · [Download MP4](https://raw.githubusercontent.com/Neeraj829784/idor-check/main/docs/screenshots/walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
 
 ## Set up the comparison
 
@@ -12,9 +12,13 @@ Each simulated reader owns one private order. The dashboard pairs each owner wit
 
 In the secure lab, Maya receives her own order and Noah receives a 403. Without the ownership check, both get the same private record. The captures show the status codes and hide the response previews.
 
-| Secure lab | Vulnerable lab |
-| --- | --- |
-| [![All six comparisons pass](clean-run.png)](clean-run.png) | [![All six comparisons flagged for review](findings-run.png)](findings-run.png) |
+### Secure lab
+
+[![All six comparisons pass](clean-run.png)](clean-run.png)
+
+### Vulnerable lab
+
+[![All six comparisons flagged for review](findings-run.png)](findings-run.png)
 
 ## Check intended sharing
 
