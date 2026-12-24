@@ -1,10 +1,17 @@
 # idor-check
 
-**Two users can both sign in. Should they both be able to read the same private invoice?**
+**Who can read each API record?** `idor-check` is a Python CLI and local dashboard for reviewing object-level authorization. It compares an owner’s access with other accounts and flags matching private records as possible insecure direct object references (IDOR).
 
-`idor-check` is a Python CLI and local web app for testing object-level authorization. It compares a resource owner’s view with another account’s view and flags possible **insecure direct object references (IDOR)**. Two built-in FastAPI labs let you see exactly what changes when an ownership check is missing.
+[Watch the 90-second walkthrough](docs/screenshots/walkthrough.mp4) · [Dashboard gallery](docs/screenshots/) · [Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
 
-[Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
+![Six order checks pass with ownership enforcement and six are flagged without it. The public invoice remains readable in both modes.](docs/screenshots/overview.gif)
+
+The walkthrough uses synthetic data from two in-memory labs. The same response can be a warning for a private order and the expected result for a public invoice.
+
+| Lab | Secure mode | Missing ownership check |
+| --- | --- | --- |
+| Three private orders | [6 passes](docs/screenshots/clean-run.png) | [6 potential IDORs](docs/screenshots/findings-run.png) |
+| Two private invoices and one public invoice | [3 passes](docs/screenshots/invoices-secure.png) | [2 potential IDORs and 1 pass](docs/screenshots/invoices-vulnerable.png) |
 
 ## Try the orders demo
 

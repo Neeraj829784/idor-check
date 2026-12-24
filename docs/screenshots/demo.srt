@@ -1,0 +1,71 @@
+1
+00:00:00,000 --> 00:00:05,000
+Maya, Noah and Zoe each own a private order.
+
+2
+00:00:05,000 --> 00:00:10,000
+Should the other two accounts be able to read it?
+
+3
+00:00:10,000 --> 00:00:15,000
+IDOR Check compares each owner with the other readers.
+
+4
+00:00:15,000 --> 00:00:20,000
+In the secure lab, all six comparisons pass.
+
+5
+00:00:20,000 --> 00:00:25,000
+Look at the first order. Maya sees her record.
+
+6
+00:00:25,000 --> 00:00:30,000
+Noah gets a four oh three. The lab denies him access.
+
+7
+00:00:30,000 --> 00:00:35,000
+Here are the same orders with the ownership check missing.
+
+8
+00:00:35,000 --> 00:00:40,000
+All six comparisons now need review.
+
+9
+00:00:40,000 --> 00:00:45,000
+Noah now sees the same private order as Maya.
+
+10
+00:00:45,000 --> 00:00:50,000
+That matching record is why IDOR Check flags the result.
+
+11
+00:00:50,000 --> 00:00:55,000
+The invoice lab adds a different case.
+
+12
+00:00:55,000 --> 00:01:00,000
+Two invoices are private. The third is marked public.
+
+13
+00:01:00,000 --> 00:01:05,000
+Both accounts can read all three invoices.
+
+14
+00:01:05,000 --> 00:01:10,000
+Only the first two conflict with the expected access rules.
+
+15
+00:01:10,000 --> 00:01:15,000
+Look at the third comparison. Both readers see the same invoice.
+
+16
+00:01:15,000 --> 00:01:20,000
+This time the match is expected, so the comparison passes.
+
+17
+00:01:20,000 --> 00:01:25,000
+With ownership checks in place, both private invoices stay private.
+
+18
+00:01:25,000 --> 00:01:30,000
+The public invoice still works for everyone in the lab.

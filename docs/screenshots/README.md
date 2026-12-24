@@ -1,14 +1,31 @@
-# UI screenshots to capture
+# Dashboard walkthrough
 
-Place screenshots in this folder so the main README can link to them.
+[Download the captioned walkthrough](walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
 
-1. `clean-run.png` – The web UI after a secure run with only `pass` results.
-   Capture the summary line (e.g. "3 comparisons · 3 pass · 0 potential IDOR")
-   and one expanded result card showing the owner and other responses.
+## Set up the comparison
 
-2. `findings-run.png` – The web UI after a vulnerable run with at least one
-   `potential_idor` result. Capture the summary line and one expanded card
-   showing the status codes and redacted response bodies.
+Each simulated reader owns one private order. The dashboard pairs each owner with the two other readers. Adding a fourth reader gives nine comparisons. **Exit demo** restores the regular form and clears the permission checkbox.
 
-Both images should show the base URL input, the accounts list, and the results
-section so a reader can see the full workflow at a glance.
+![Orders demo with three owners and three order IDs](orders-setup.png)
+
+## Review the same order in both modes
+
+In the secure lab, Maya receives her own order and Noah receives a 403. Without the ownership check, both get the same private record. The captures show the status codes and hide the response previews.
+
+| Secure lab | Vulnerable lab |
+| --- | --- |
+| [![All six comparisons pass](clean-run.png)](clean-run.png) | [![All six comparisons flagged for review](findings-run.png)](findings-run.png) |
+
+## Check intended sharing
+
+The third invoice is public. It passes in both modes because both readers are expected to see it. The first two invoices are private.
+
+![Two synthetic accounts and three invoice cases with only the last marked public](invoices-setup.png)
+
+### Secure lab
+
+![Both private reads denied and the public invoice shared](invoices-secure.png)
+
+### Vulnerable lab
+
+![Two potential IDORs and one expected public read](invoices-vulnerable.png)
