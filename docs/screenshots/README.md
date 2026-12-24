@@ -1,35 +1,41 @@
-# Dashboard walkthrough
+# Dashboard screenshots
 
-[▶ Play the narrated walkthrough](https://neeraj829784.github.io/idor-check/) · [Download MP4](https://raw.githubusercontent.com/Neeraj829784/idor-check/main/docs/screenshots/walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
+[Back to idor-check](../../README.md) · [Run the demo](../../README.md#quick-start)
 
-## Set up the comparison
+These screenshots use the two bundled labs and synthetic accounts. Response previews are hidden. Select any screenshot to inspect it at full size.
 
-Each simulated reader owns one private order. The dashboard pairs each owner with the two other readers. Adding a fourth reader gives nine comparisons. **Exit demo** restores the regular form and clears the permission checkbox.
+## Orders
 
-![Orders demo with three owners and three order IDs](orders-setup.png)
+Each of the three owners has one private order. Each order has two other possible readers.
 
-## Review the same order in both modes
+![Three simulated owners and three private orders](orders-setup.png)
 
-In the secure lab, Maya receives her own order and Noah receives a 403. Without the ownership check, both get the same private record. The captures show the status codes and hide the response previews.
+### Ownership check enabled
 
-### Secure lab
+All six comparisons pass. The first result shows Maya receiving her order and Noah being denied access.
 
-[![All six comparisons pass](clean-run.png)](clean-run.png)
+![Secure orders lab with six passes and the first comparison expanded](clean-run.png)
 
-### Vulnerable lab
+### Ownership check missing
 
-[![All six comparisons flagged for review](findings-run.png)](findings-run.png)
+Both readers receive the same private order. All six comparisons are flagged.
 
-## Check intended sharing
+![Orders lab with six potential IDORs and the first comparison expanded](findings-run.png)
 
-The third invoice is public. It passes in both modes because both readers are expected to see it. The first two invoices are private.
+## Invoices
 
-![Two synthetic accounts and three invoice cases with only the last marked public](invoices-setup.png)
+The first two invoices are private. The **Public** checkbox on the third invoice tells the checker that sharing is expected.
 
-### Secure lab
+![Two accounts and three invoices, with only invoice 3 marked public](invoices-setup.png)
 
-![Both private reads denied and the public invoice shared](invoices-secure.png)
+### Ownership check enabled
 
-### Vulnerable lab
+The other reader cannot read either private invoice. Both accounts can still read the public invoice.
 
-![Two potential IDORs and one expected public read](invoices-vulnerable.png)
+![All three invoice comparisons pass](invoices-secure.png)
+
+### Ownership check missing
+
+The two private invoices are now visible to the other account. The public invoice still passes.
+
+![Invoice 1 and invoice 2 are flagged. Invoice 3 passes.](invoices-vulnerable.png)

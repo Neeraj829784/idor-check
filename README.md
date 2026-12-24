@@ -1,73 +1,94 @@
-[![idor-check • API authorization testing • Watch the 72-second demo in simple English](docs/screenshots/cover.png)](https://neeraj829784.github.io/idor-check/)
+<h1 align="center">idor-check</h1>
+
+<p align="center"><strong>Test who can read each API record.</strong><br>
+A Python CLI and local dashboard for checking object-level authorization.</p>
 
 <p align="center">
-  <a href="https://neeraj829784.github.io/idor-check/"><strong>▶ Play the demo</strong></a> &nbsp; · &nbsp;
-  <a href="#try-the-orders-demo">Quick start</a> &nbsp; · &nbsp;
-  <a href="docs/screenshots/">Screenshots</a> &nbsp; · &nbsp;
+  <a href="#dashboard-demo">Demo</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#reading-the-results">Verdicts</a> ·
   <a href="docs/how-it-works.md">How it works</a>
 </p>
 
-**Can Noah read Maya’s private order?** Both users can sign in. Only Maya should see her order.
+**Can Noah read Maya’s private order?** Both users can sign in, but only Maya should see what she bought. If the API returns the same private order to Noah, `idor-check` flags a possible **insecure direct object reference (IDOR)**.
 
-`idor-check` is a Python CLI and local dashboard for testing object-level authorization. It compares the owner’s response with each other reader’s response and flags matching private records as potential insecure direct object references (IDOR).
+## Dashboard demo
 
-[![Real dashboard with three simulated accounts, their orders and the permission check](docs/screenshots/orders-setup.png)](docs/screenshots/orders-setup.png)
+The built-in orders lab gives Maya, Noah and Zoe one private order each. The dashboard compares each owner with the other two readers. That gives **six comparisons** using simulated accounts.
 
-## What changes when the ownership check is missing?
+[![Orders dashboard with three accounts and a separate owner for each order](docs/screenshots/orders-setup.png)](docs/screenshots/orders-setup.png)
 
-In the secure lab, Maya receives **200 OK** and Noah receives **403 Forbidden**. In the vulnerable lab, Noah receives the same private record as Maya. All six comparisons change from a pass to a finding for review.
+### Same order, different access rules
 
-[![The first order in both lab modes. Noah’s response changes from 403 to 200 while Maya’s stays at 200.](docs/screenshots/overview.gif)](docs/screenshots/)
+**With the ownership check**, Maya can read order 1. Noah gets a `403 Forbidden`. All six comparisons pass.
 
-[Secure run](docs/screenshots/clean-run.png) · [Vulnerable run](docs/screenshots/findings-run.png) · [Download the narrated MP4](https://raw.githubusercontent.com/Neeraj829784/idor-check/main/docs/screenshots/walkthrough.mp4)
+[![Pass for order 1. Maya receives 200 and Noah receives 403.](docs/screenshots/order-pass.png)](docs/screenshots/clean-run.png)
 
-## When two successful reads are correct
+**Without the ownership check**, Noah gets the same private order as Maya. The dashboard flags all six comparisons for review.
 
-The invoice lab includes an intentionally public record. Both accounts can read all three invoices in vulnerable mode, but only the **two private invoices** need review.
+[![Potential IDOR for order 1. Maya and Noah both receive 200 and the same private record.](docs/screenshots/order-flagged.png)](docs/screenshots/findings-run.png)
 
-[![Dashboard results showing two potential IDORs and one pass for the public invoice](docs/screenshots/invoice-detail.png)](docs/screenshots/invoices-vulnerable.png)
+### What if sharing is intentional?
 
-## Try the orders demo
+The invoice lab includes two private invoices and one public invoice. Here, both accounts can read all three. **Only the two private invoices are flagged.** The third passes because the lab marks it as public.
 
-Maya, Noah and Zoe each own one private order. Each order has two other possible readers, giving you **six comparisons**. The demo runs in memory with simulated identities. You don’t need credentials or a running API.
+[![Two private invoices flagged for review and one public invoice marked pass](docs/screenshots/invoice-detail.png)](docs/screenshots/invoices-vulnerable.png)
 
-From the repository root, use Python 3.12 and a Bash shell.
+[See the full dashboard screenshots →](docs/screenshots/)
+
+## Quick start
+
+The commands below use Python 3.12 and Bash. The orders demo runs in memory with no credentials or separate API server.
 
 ```bash
+git clone https://github.com/Neeraj829784/idor-check.git
+cd idor-check
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
+idor-check ui
+```
 
+1. Open the local address printed in the terminal and select **Orders demo**.
+2. Confirm permission, select **Run IDOR check**, then expand **maya vs noah**.
+3. To compare the two modes, stop the server with `Ctrl+C`, restart it with `LAB_MODE=vulnerable idor-check ui`, and repeat the demo.
+
+**Prefer the terminal?** Run both versions of the same lab.
+
+```bash
 LAB_MODE=secure idor-check orders-demo
 LAB_MODE=vulnerable idor-check orders-demo
 ```
 
-In secure mode, all six comparisons pass. In vulnerable mode, all six return `potential_idor`. Here’s how the first comparison changes.
+The terminal prints one line per comparison. For Maya and Noah, the result changes from `pass` to `potential_idor`.
 
-```text
-Orders demo (secure)
-/orders/1  maya vs noah  pass
+## Reading the results
 
-Orders demo (vulnerable)
-/orders/1  maya vs noah  potential_idor
-```
+The checker reads the record as its owner first. For configured cases, the API must return a JSON object with an `owner` field that matches the expected account. If that check fails, the checker skips the other read.
 
-**Prefer a visual walkthrough?** Run `LAB_MODE=vulnerable idor-check ui`, open [127.0.0.1:8765](http://127.0.0.1:8765/), select **Orders demo**, confirm permission and click **Run IDOR check**. Expand a comparison to inspect the synthetic responses side by side.
+| Verdict | What the checker observed |
+| --- | --- |
+| 🟢 `pass` | The other reader received 401, 403 or 404, or successfully read a public record. |
+| 🔴 `potential_idor` | The other reader received the same parsed JSON as the owner for a private record. |
+| 🟡 `inconclusive` | The owner check failed, the private responses differed, or the other reader received an unexpected status. |
 
-## Compare invoice results
+**Review the access rule before confirming a finding.** A filtered response can still reveal private fields. A pass covers only the comparison shown. A denied read also passes for a public record, so check separately that intended sharing works.
 
-Compare the [secure results](docs/screenshots/invoices-secure.png) with the [vulnerable results](docs/screenshots/invoices-vulnerable.png) from the same [invoice lab](lab/app.py).
+## CLI and reports
 
-| Invoice | Owner | Other reader | Secure mode | Vulnerable mode |
-| --- | --- | --- | --- | --- |
-| 1 · Private | `account_1` | `account_2` | `pass` | `potential_idor` |
-| 2 · Private | `account_2` | `account_1` | `pass` | `potential_idor` |
-| 3 · Public | `account_1` | `account_2` | `pass` | `pass` |
+| Command | Purpose |
+| --- | --- |
+| `orders-demo` | Print six simulated comparisons in the terminal. |
+| `ui` | Start a local dashboard with expandable results for each reader. |
+| `run` | Check YAML cases with the default `account_1` and `account_2` pair and write `report.json`. |
+| `run --matrix` | Compare each owner with every other configured account and group results by record. |
+| `import-openapi` | Draft cases from an OpenAPI file. Review each ID, owner and visibility setting. |
+| `discover` | Expand cases from a list of records. Confirm that the requesting account actually owns each one. |
 
 <details>
-<summary>Run the invoice lab from the command line</summary>
+<summary><strong>Reproduce the invoice results and inspect a report</strong></summary>
 
-Use the same virtual environment and the bundled [example configuration](config.example.yaml). This block creates disposable credentials in a subshell. Each run replaces `report.json` in the current directory.
+The [example configuration](config.example.yaml) uses the in-memory invoice lab. These commands create temporary credentials inside a subshell. Each run replaces `report.json` in the current directory.
 
 ```bash
 (
@@ -79,40 +100,21 @@ Use the same virtual environment and the bundled [example configuration](config.
 )
 ```
 
-Expect **0 findings** followed by **2 findings**. Both runs can exit successfully. For automated checks, read `findings` and inspect the individual `cases` for inconclusive results. The [end-to-end test](tests/test_end_to_end.py) checks both modes.
+Expect **0 findings** followed by **2 findings**. Both runs can exit successfully. Check `findings` and review the individual entries in `cases` for inconclusive results. Matrix reports also include `summaries`.
 
 </details>
 
-## Read the verdicts
+## Scope and limitations
 
-The [comparison logic](idor_check/checker.py) starts with the owner. A successful response must contain a JSON object whose `owner` matches the configured account. This establishes that the object exists and that the test is using the intended identity.
+Use only isolated labs or systems you have explicit permission to test. The [HTTP client](idor_check/client.py) uses GET, checks allowed hosts and disables redirects and environment proxies. It supports plain HTTP only. Use disposable accounts.
 
-| Observation | Verdict |
-| --- | --- |
-| The owner request fails with a non-2xx status or the owner field is missing or mismatched | `inconclusive` · Skip the other read |
-| The other account receives 401, 403 or 404 | `pass` · No exposure observed |
-| The other account can read an intentionally public object | `pass` · Sharing is expected |
-| The other account receives the same parsed JSON for a private object | `potential_idor` · Review the access policy |
-| The private responses differ, or the other account returns an unexpected status | `inconclusive` · Inspect the difference |
-
-A different response can still expose private fields. A `pass` covers only the comparison shown. In particular, the checker accepts a denial even for a public object, so it cannot confirm that public sharing works.
-
-## Coverage and limits
-
-- **Account selection.** The default CLI run uses the `account_1` and `account_2` pair. [Matrix mode](idor_check/matrix.py) (`run --matrix`) and the web UI compare each owner with every configured non-owner. Matrix reports add per-resource summaries.
-- **Request estimates.** Matrix mode checks an estimate against `max_requests` and spaces out comparisons. It can repeat the owner read for each comparison, so the estimate can undercount actual requests.
-- **Case preparation.** [OpenAPI import](idor_check/openapi_import.py) recognizes parameters named `id` or ending in `_id`. Runnable cases require a literal `{id}` placeholder. [List discovery](idor_check/discovery.py) expects a JSON array of objects and assumes the requesting account owns the returned items. Review ownership and visibility before trusting generated cases.
-- **Lab experience.** A previous [VAmPI exercise](examples/README.md) flagged a private book shared across accounts. It also exposed two limits in case preparation. The spec used `{book_title}`, and the list response wrapped its array inside a `Books` field. The exercise used a manually defined case.
-
-## Scope and privacy
-
-Use only systems you own or have explicit written permission to test. The [HTTP client](idor_check/client.py) uses GET requests, checks allowed hosts and disables redirects and environment proxies. The checker supports plain HTTP only. Keep testing in an isolated lab with disposable accounts.
-
-[CLI reports](idor_check/report.py) omit headers, tokens and response bodies. They still contain paths, resource IDs and account names. The web UI displays response previews, so review screenshots before sharing.
+- **Reports and screenshots** — CLI reports omit headers, tokens and response bodies, but include account names, paths and IDs. Dashboard previews can contain private data. The screenshots above use synthetic records and hide the response bodies.
+- **Request limits** — Matrix mode estimates the number of requests before a run. It can repeat the owner read for each comparison, so the actual count can exceed the estimate.
+- **Case preparation** — OpenAPI import recognizes `id` and names ending in `_id`. Runnable cases need a literal `{id}` placeholder. List discovery expects a JSON array of objects. The [VAmPI lab notes](examples/README.md) cover an example that needed a manual case.
 
 ## Development
 
-With the development dependencies installed, run the tests and style checks from the repository root.
+With the development dependencies installed, run the test suite and style checks from the repository root.
 
 ```bash
 python -m pytest -q
@@ -120,4 +122,4 @@ ruff check .
 ruff format --check .
 ```
 
-[MIT License](LICENSE)
+[Comparison logic](idor_check/checker.py) · [Lab tests](tests/test_end_to_end.py) · [MIT license](LICENSE)
