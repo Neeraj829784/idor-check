@@ -9,6 +9,7 @@ const addAccount = document.querySelector("#add-account");
 const addEndpoint = document.querySelector("#add-endpoint");
 const ordersDemo = document.querySelector("#orders-demo");
 const lab = document.querySelector("#url");
+let inOrdersDemo = false;
 const orderOwners = ["maya", "noah", "zoe"];
 const explanations = {
   pass: "The other account was denied access.",
@@ -42,6 +43,11 @@ function createAccount(name, isSimulated) {
   card.querySelector("input[type=password]").placeholder = isSimulated ? "Not needed" : "Bearer token";
   if (isSimulated) {
     card.classList.add("simulated");
+    input.pattern = "[A-Za-z0-9]+";
+    if (orderOwners.includes(name)) {
+      input.readOnly = true;
+      card.querySelector(".remove").hidden = true;
+    }
     card.querySelector("input[type=password]").closest("label").remove();
   }
   updateEndpointOwners();
@@ -93,7 +99,7 @@ function resetNetworkForm() {
   document.querySelector("#results").replaceChildren(empty.cloneNode(true));
   addAccount.hidden = false;
   document.querySelector(".hint").textContent =
-    "Enter at least two accounts. Leave tokens blank to fall back to a token_env variable.";
+    "Use disposable lab tokens. The form clears them when you submit.";
   createAccount("alice", false);
   createAccount("bob", false);
   createEndpoint("/invoices/{id}", "1", "alice", false);
@@ -116,6 +122,10 @@ function resetOrdersForm() {
   createEndpoint("/orders/{id}", "1", "maya", false);
   createEndpoint("/orders/{id}", "2", "noah", false);
   createEndpoint("/orders/{id}", "3", "zoe", false);
+  // The simulation has fixed owners, paths and visibility.
+  for (const field of endpoints.querySelectorAll("input, select, button")) {
+    field.disabled = true;
+  }
 }
 
 // Order simulations never need a network destination or a bearer token.
@@ -123,13 +133,13 @@ function ordersPayload() {
   const readers = [];
   const numbers = [];
   for (const name of accounts.querySelectorAll(".name")) readers.push(name.value);
-  for (const id of endpoints.querySelectorAll(".number")) numbers.push(id.value);
+  for (const id of endpoints.querySelectorAll(".number")) numbers.push(Number(id.value));
   return {demo: "orders", readers, numbers, permission: permission.checked};
 }
 
 // Collect only the fields needed by this one run.
 function payload() {
-  if (lab.value.trim() === "") return ordersPayload();
+  if (inOrdersDemo) return ordersPayload();
   const data = {
     base_url: lab.value.trim(),
     permission: permission.checked, accounts: [], endpoints: []
@@ -249,9 +259,20 @@ async function submit(event) {
 }
 
 const empty = document.querySelector(".empty");
-addAccount.onclick = () => createAccount("", false);
+addAccount.onclick = () => createAccount("", inOrdersDemo);
 addEndpoint.onclick = () => createEndpoint("/invoices/{id}", "", "", false);
-ordersDemo.onclick = () => { lab.value = ""; resetOrdersForm(); };
+// Reset permission and discard credentials whenever the form changes modes.
+ordersDemo.onclick = () => {
+  inOrdersDemo = !inOrdersDemo;
+  lab.value = inOrdersDemo ? "" : lab.defaultValue;
+  lab.required = !inOrdersDemo;
+  lab.readOnly = inOrdersDemo;
+  lab.placeholder = inOrdersDemo ? "In-memory orders demo" : "";
+  ordersDemo.textContent = inOrdersDemo ? "Exit demo" : "Orders demo";
+  addEndpoint.hidden = inOrdersDemo;
+  if (inOrdersDemo) resetOrdersForm();
+  else resetNetworkForm();
+};
 permission.onchange = updateButton;
 document.querySelector("#form").onsubmit = submit;
 resetNetworkForm();
