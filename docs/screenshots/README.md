@@ -1,6 +1,6 @@
 # Dashboard walkthrough
 
-[Download the captioned walkthrough](walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
+[Download the narrated walkthrough with captions](walkthrough.mp4) · [Read the captions](demo.srt) · [Back to the project](../../README.md)
 
 ## Set up the comparison
 

@@ -2,7 +2,7 @@
 
 **Who can read each API record?** `idor-check` is a Python CLI and local dashboard for reviewing object-level authorization. It compares an owner’s access with other accounts and flags matching private records as possible insecure direct object references (IDOR).
 
-[Watch the 90-second walkthrough](docs/screenshots/walkthrough.mp4) · [Dashboard gallery](docs/screenshots/) · [Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
+[Watch the narrated 90-second walkthrough](docs/screenshots/walkthrough.mp4) · [Dashboard gallery](docs/screenshots/) · [Try the orders demo](#try-the-orders-demo) · [Compare invoice results](#compare-invoice-results) · [Read the verdicts](#read-the-verdicts) · [How it works](docs/how-it-works.md)
 
 ![Six order checks pass with ownership enforcement and six are flagged without it. The public invoice remains readable in both modes.](docs/screenshots/overview.gif)
 
