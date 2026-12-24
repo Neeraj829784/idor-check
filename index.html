@@ -21,9 +21,9 @@ nav button:hover,nav button:focus{border-color:#67f5d6;color:#67f5d6}
 </style></head><body>
 <main><header><h1>idor<span>-check</span></h1><a href="https://github.com/Neeraj829784/idor-check">View on GitHub ↗</a></header>
 <section><video controls playsinline preload="metadata" aria-label="IDOR Check narrated dashboard walkthrough with open captions" src="walkthrough.mp4"></video>
-<button hidden id="play" aria-label="Play the 90-second walkthrough"><img src="cover.png" alt="idor-check API authorization testing"></button></section>
-<nav hidden aria-label="Video chapters"><button data-time="0">0:00 · Orders</button><button data-time="20">0:20 · Owner access</button><button data-time="30">0:30 · Findings</button><button data-time="50">0:50 · Invoices</button><button data-time="80">1:20 · Retest</button></nav>
-<footer><small>Simulated accounts · Two local labs · English captions</small><a href="walkthrough.mp4" download>Download MP4 ↓</a></footer>
+<button hidden id="play" aria-label="Play the 72-second walkthrough"><img src="cover.png" alt="idor-check API authorization testing"></button></section>
+<nav hidden aria-label="Video chapters"><button data-time="0">0:00 · Orders</button><button data-time="16">0:16 · Who can see it?</button><button data-time="24">0:24 · The problem</button><button data-time="40">0:40 · Bills</button><button data-time="64">1:04 · After the fix</button></nav>
+<footer><small>Sample accounts · Orders and bills · English captions</small><a href="walkthrough.mp4" download>Download MP4 ↓</a></footer>
 </main><script>
 const video=document.querySelector("video"),cover=document.querySelector("#play");
 function start(time){cover.hidden=true;video.currentTime=time;video.play().catch(()=>{cover.hidden=false})}
