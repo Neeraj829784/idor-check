@@ -1,4 +1,4 @@
-[![idor-check • API authorization testing • Watch the 90-second narrated dashboard demo](docs/screenshots/cover.png)](https://neeraj829784.github.io/idor-check/)
+[![idor-check • API authorization testing • Watch the 72-second demo in simple English](docs/screenshots/cover.png)](https://neeraj829784.github.io/idor-check/)
 
 <p align="center">
   <a href="https://neeraj829784.github.io/idor-check/"><strong>▶ Play the demo</strong></a> &nbsp; · &nbsp;

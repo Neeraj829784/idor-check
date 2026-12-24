@@ -1,71 +1,71 @@
 1
-00:00:00,000 --> 00:00:05,000
-Maya, Noah and Zoe each own a private order.
+00:00:00,000 --> 00:00:04,000
+Maya, Noah and Zoe each placed an order.
 
 2
-00:00:05,000 --> 00:00:10,000
-Should the other two accounts be able to read it?
+00:00:04,000 --> 00:00:08,000
+Can Noah see what Maya bought?
 
 3
-00:00:10,000 --> 00:00:15,000
-IDOR Check compares each owner with the other readers.
+00:00:08,000 --> 00:00:12,000
+IDOR Check tests each order with the other two accounts.
 
 4
-00:00:15,000 --> 00:00:20,000
-In the secure lab, all six comparisons pass.
+00:00:12,000 --> 00:00:16,000
+That's six checks. All six passed.
 
 5
-00:00:20,000 --> 00:00:25,000
-Look at the first order. Maya sees her record.
+00:00:16,000 --> 00:00:20,000
+Here's Maya's order. She can see it.
 
 6
-00:00:25,000 --> 00:00:30,000
-Noah gets a 403. The lab denies him access.
+00:00:20,000 --> 00:00:24,000
+Noah can't. The app blocks him.
 
 7
-00:00:30,000 --> 00:00:35,000
-Here are the same orders with the ownership check missing.
+00:00:24,000 --> 00:00:28,000
+Now let's see what happens without that rule.
 
 8
-00:00:35,000 --> 00:00:40,000
-All six comparisons now need review.
+00:00:28,000 --> 00:00:32,000
+This time, all six checks fail.
 
 9
-00:00:40,000 --> 00:00:45,000
-Noah now sees the same private order as Maya.
+00:00:32,000 --> 00:00:36,000
+Noah can see exactly what Maya bought.
 
 10
-00:00:45,000 --> 00:00:50,000
-That matching record is why IDOR Check flags the result.
+00:00:36,000 --> 00:00:40,000
+That's the problem IDOR Check found.
 
 11
-00:00:50,000 --> 00:00:55,000
-The invoice lab adds a different case.
+00:00:40,000 --> 00:00:44,000
+What if we want people to share something?
 
 12
-00:00:55,000 --> 00:01:00,000
-Two invoices are private. The third is marked public.
+00:00:44,000 --> 00:00:48,000
+Here, two bills are private. One is public.
 
 13
-00:01:00,000 --> 00:01:05,000
-Both accounts can read all three invoices.
+00:00:48,000 --> 00:00:52,000
+Right now, both people can see all three bills.
 
 14
-00:01:05,000 --> 00:01:10,000
-Only the first two conflict with the expected access rules.
+00:00:52,000 --> 00:00:56,000
+The tool flags only the two private bills.
 
 15
-00:01:10,000 --> 00:01:15,000
-Look at the third comparison. Both readers see the same invoice.
+00:00:56,000 --> 00:01:00,000
+Look at the last bill. It's marked public.
 
 16
-00:01:15,000 --> 00:01:20,000
-This time the match is expected, so the comparison passes.
+00:01:00,000 --> 00:01:04,000
+Both people can see it, and that's fine.
 
 17
-00:01:20,000 --> 00:01:25,000
-With ownership checks in place, both private invoices stay private.
+00:01:04,000 --> 00:01:08,000
+After the fix, only the owners see their private bills.
 
 18
-00:01:25,000 --> 00:01:30,000
-The public invoice still works for everyone in the lab.
+00:01:08,000 --> 00:01:12,000
+Everyone can still see the public bill.
